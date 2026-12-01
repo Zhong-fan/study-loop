@@ -30,13 +30,21 @@
                         </div>
                         <p class="text-sm leading-relaxed text-ink">{{ row.stem }}</p>
                     </div>
-                    <button
-                        type="button"
-                        class="shrink-0 rounded-md border border-line px-2.5 py-1 text-xs text-ink hover:bg-surface-2"
-                        @click="toggle(row.id)"
-                    >
-                        {{ open === row.id ? '收起' : '看答案' }}
-                    </button>
+                    <div class="flex shrink-0 items-center gap-2">
+                        <RouterLink
+                            :to="`/practice?questionId=${row.id}`"
+                            class="rounded-md bg-brand px-2.5 py-1 text-xs text-white no-underline hover:opacity-90"
+                        >
+                            重练
+                        </RouterLink>
+                        <button
+                            type="button"
+                            class="rounded-md border border-line px-2.5 py-1 text-xs text-ink hover:bg-surface-2"
+                            @click="toggle(row.id)"
+                        >
+                            {{ open === row.id ? '收起' : '看答案' }}
+                        </button>
+                    </div>
                 </div>
 
                 <div v-if="open === row.id" class="mt-4 border-t border-line-soft pt-4">

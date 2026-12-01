@@ -205,13 +205,14 @@
 
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { aiGradeQuestion, getDueQuestions, rateQuestion, submitQuestionAnswer } from '@/api';
+import { aiGradeQuestion, getDueQuestions, getQuestion, rateQuestion, submitQuestionAnswer } from '@/api';
 import { http } from '@/utils/request';
 
 const router = useRouter();
+const route = useRoute();
 
 const loading = ref(true);
 const submitting = ref(false);
@@ -356,8 +357,15 @@ const resetCard = () => {
 const load = async () => {
     loading.value = true;
     try {
-        const data = await getDueQuestions();
-        questions.value = data.questions || [];
+        const singleId = Number(route.query.questionId || 0);
+        if (singleId) {
+            // 从错题本「重练」进来：只做这一道题
+            const detail = await getQuestion(singleId);
+            questions.value = [{ ...detail, questionId: detail.id }];
+        } else {
+            const data = await getDueQuestions();
+            questions.value = data.questions || [];
+        }
         index.value = 0;
         answered.value = 0;
         correct.value = 0;
@@ -450,4 +458,5 @@ const exit = () => {
 };
 
 onMounted(load);
+watch(() => route.query.questionId, () => load());
 </script>
