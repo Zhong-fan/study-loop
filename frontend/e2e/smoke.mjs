@@ -144,6 +144,13 @@ async function main() {
         await expectVisible(page.getByRole('heading', { name: '错题本' }));
     });
 
+    await step('错题重练', async () => {
+        await page.locator('article').first().getByRole('link', { name: '重练' }).click();
+        await page.waitForURL('**/#/practice?questionId=*');
+        await expectVisible(page.locator('.practice'));
+        await expectVisible(page.getByText('Q?', { exact: true }));
+    });
+
     await step('打开资料与工具', async () => {
         await page.locator('header a', { hasText: '资料与工具' }).click();
         await page.waitForURL('**/#/tools');
