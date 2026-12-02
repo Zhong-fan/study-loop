@@ -73,12 +73,14 @@
         </section>
 
         <section v-else class="rounded-xl border border-line bg-surface p-6 sm:p-8">
+            <transition name="question-swap" mode="out-in">
+            <div :key="index" class="min-h-[420px]">
             <div class="mb-3 flex items-center gap-3 text-xs text-ink-muted">
                 <span class="rounded-full bg-brand-soft px-2 py-0.5 text-ink-blue">{{ typeText(current.type) }}</span>
                 <SourceTag v-if="current.materialId" type="PPT" />
             </div>
 
-            <h1 class="text-lg font-medium leading-relaxed text-ink-strong sm:text-xl">{{ current.stem }}</h1>
+            <h1 ref="stemEl" tabindex="-1" class="text-lg font-medium leading-relaxed text-ink-strong outline-none sm:text-xl">{{ current.stem }}</h1>
 
             <div v-if="isChoice" class="mt-6 space-y-2.5">
                 <button
@@ -199,13 +201,15 @@
                     成绩已保存，掌握度统计会在一分钟内补上
                 </div>
             </div>
+            </div>
+            </transition>
         </section>
     </div>
 </template>
 
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { aiGradeQuestion, getDueQuestions, getQuestion, rateQuestion, submitQuestionAnswer } from '@/api';
@@ -440,9 +444,13 @@ const rate = async (rating: number) => {
     }
 };
 
-const next = () => {
+const stemEl = ref<HTMLElement | null>(null);
+
+const next = async () => {
     index.value += 1;
     resetCard();
+    await nextTick();
+    stemEl.value?.focus({ preventScroll: true });
 };
 
 const skip = () => {
@@ -460,3 +468,28 @@ const exit = () => {
 onMounted(load);
 watch(() => route.query.questionId, () => load());
 </script>
+
+<style scoped>
+.question-swap-enter-active {
+    transition: opacity 200ms ease-out, transform 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.question-swap-leave-active {
+    transition: opacity 120ms ease-in;
+}
+.question-swap-enter-from {
+    opacity: 0;
+    transform: translateY(8px);
+}
+.question-swap-leave-to {
+    opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+    .question-swap-enter-active,
+    .question-swap-leave-active {
+        transition: opacity 150ms linear;
+    }
+    .question-swap-enter-from {
+        transform: none;
+    }
+}
+</style>

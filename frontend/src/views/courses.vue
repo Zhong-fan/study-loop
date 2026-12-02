@@ -38,7 +38,7 @@
                             <td class="max-w-[320px] truncate px-3 py-3 text-ink-muted">{{ row.description || '—' }}</td>
                             <td class="px-3 py-3 text-xs text-ink-muted">{{ row.createdAt }}</td>
                             <td class="px-3 py-3 text-right">
-                                <button type="button" class="mr-2 text-xs text-brand hover:underline" @click="openDetail(row)">
+                                <button type="button" class="mr-2 text-xs text-brand hover:underline" @click="openDetail(row, $event)">
                                     章节与资料
                                 </button>
                                 <button type="button" class="mr-2 text-xs text-ink-muted hover:underline" @click="openEdit(row)">编辑</button>
@@ -99,7 +99,11 @@
         </el-dialog>
 
         <!-- 章节与资料 -->
-        <el-drawer v-model="detailVisible" :title="current?.name" size="620px">
+        <el-drawer v-model="detailVisible" :with-header="false" size="620px" class="course-drawer">
+            <div class="drawer-head">
+                <h2 class="text-lg font-semibold text-ink-strong">{{ current?.name }}</h2>
+                <button type="button" class="text-sm text-ink-muted hover:text-ink" @click="closeDetail">关闭</button>
+            </div>
             <div class="assessment">
                 <div class="assessment-head">
                     <h4>考核方案</h4>
@@ -228,7 +232,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { nextTick, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { downloadFile, openBlob } from '@/utils/request';
@@ -417,14 +421,57 @@ const remove = async (row: any) => {
     load();
 };
 
-const openDetail = async (row: any) => {
+const lastRowRect = ref<DOMRect | null>(null);
+let closeToken = 0;
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const drawerEl = () => document.querySelector('.el-drawer') as HTMLElement | null;
+
+const openDetail = async (row: any, event?: MouseEvent) => {
     current.value = row;
-    detailVisible.value = true;
-    // 换课程时清掉上一门课选中的章节和知识点，避免串数据
     activeChapter.value = null;
     knowledges.value = [];
     knowledgeName.value = '';
+    closeToken += 1;
+    const target = event?.currentTarget as HTMLElement | undefined;
+    lastRowRect.value = target?.getBoundingClientRect() ?? null;
+    detailVisible.value = true;
     await loadDetail();
+    await nextTick();
+    const drawer = drawerEl();
+    if (drawer && lastRowRect.value && !reducedMotion()) {
+        const box = drawer.getBoundingClientRect();
+        const dx = lastRowRect.value.left - box.left;
+        const dy = lastRowRect.value.top - box.top;
+        drawer.animate(
+            [
+                { transform: `translate(${dx}px, ${dy}px)`, opacity: 0.4 },
+                { transform: 'translate(0, 0)', opacity: 1 }
+            ],
+            { duration: 340, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+        );
+    }
+};
+
+const closeDetail = async () => {
+    const token = ++closeToken;
+    const drawer = drawerEl();
+    if (drawer && lastRowRect.value && !reducedMotion()) {
+        const box = drawer.getBoundingClientRect();
+        const dx = lastRowRect.value.left - box.left;
+        const dy = lastRowRect.value.top - box.top;
+        const anim = drawer.animate(
+            [
+                { transform: 'translate(0, 0)', opacity: 1 },
+                { transform: `translate(${dx}px, ${dy}px)`, opacity: 0 }
+            ],
+            { duration: 260, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+        );
+        await anim.finished.catch(() => undefined);
+    }
+    if (token === closeToken) {
+        detailVisible.value = false;
+    }
 };
 
 const isImported = (row: any) => /PPT|课件/i.test(row.description || '');
@@ -523,6 +570,18 @@ onMounted(load);
 </script>
 
 <style scoped>
+.course-drawer :deep(.el-drawer) {
+    transition: none !important;
+}
+.drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--sl-border);
+}
+
 .assessment {
     margin-bottom: 18px;
     padding: 12px;

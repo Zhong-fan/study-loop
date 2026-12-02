@@ -12,18 +12,19 @@
                 </div>
             </div>
 
-            <nav class="flex flex-col gap-1 px-3 py-2">
+            <nav ref="desktopNav" class="relative flex flex-col gap-1 px-3 py-2">
+                <span class="nav-indicator" :style="desktopIndicator"></span>
                 <RouterLink
                     v-for="item in NAV_ITEMS"
                     :key="item.to"
                     :to="item.to"
-                    class="flex items-center gap-2.5 rounded-md px-3 py-2 no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus"
-                    :class="isActive(item.to) ? 'bg-brand-soft font-medium text-ink-blue' : 'text-ink hover:bg-surface'"
+                    class="nav-link relative z-10 flex items-center gap-2.5 rounded-md px-3 py-2 no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus"
+                    :class="isActive(item.to) ? 'active font-medium text-ink-blue' : 'text-ink hover:bg-surface'"
                 >
                     <component
                         :is="item.icon"
                         class="size-4 shrink-0"
-                        :class="isActive(item.to) ? 'text-ink-blue' : 'text-ink-muted'"
+                        :class="isActive(item.to) ? 'active text-ink-blue' : 'text-ink-muted'"
                     />
                     <span>{{ item.label }}</span>
                 </RouterLink>
@@ -76,13 +77,14 @@
         </div>
 
         <!-- 移动端底部导航 -->
-        <nav class="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface/95 backdrop-blur md:hidden">
+        <nav ref="mobileNav" class="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface/95 backdrop-blur md:hidden">
+            <span class="mobile-indicator" :style="mobileIndicator"></span>
             <RouterLink
                 v-for="item in NAV_ITEMS"
                 :key="item.to"
                 :to="item.to"
-                class="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] no-underline"
-                :class="isActive(item.to) ? 'text-ink-blue' : 'text-ink-muted'"
+                class="mobile-link relative z-10 flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] no-underline"
+                :class="isActive(item.to) ? 'active text-ink-blue' : 'text-ink-muted'"
             >
                 <component :is="item.icon" class="size-[18px]" />
                 <span>{{ item.label }}</span>
@@ -92,7 +94,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, type Component } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
     ArchiveIcon,
@@ -118,6 +120,39 @@ const displayName = computed(() => user.value.nickname || user.value.username ||
 const initials = computed(() => (displayName.value || 'C').slice(0, 1).toUpperCase());
 const pageTitle = computed(() => (route.meta.title as string) || '');
 
+const desktopNav = ref<HTMLElement | null>(null);
+const mobileNav = ref<HTMLElement | null>(null);
+const desktopIndicator = ref<Record<string, string>>({ transform: 'translateY(0)', height: '0', opacity: '0' });
+const mobileIndicator = ref<Record<string, string>>({ transform: 'translateX(0)', width: '0', opacity: '0' });
+
+const measureNav = () => {
+    nextTick(() => {
+        const active = desktopNav.value?.querySelector<HTMLElement>('.nav-link.active');
+        if (active) {
+            desktopIndicator.value = {
+                transform: `translateY(${active.offsetTop}px)`,
+                height: `${active.offsetHeight}px`,
+                opacity: '1'
+            };
+        }
+        const mActive = mobileNav.value?.querySelector<HTMLElement>('.mobile-link.active');
+        if (mActive) {
+            mobileIndicator.value = {
+                transform: `translateX(${mActive.offsetLeft}px)`,
+                width: `${mActive.offsetWidth}px`,
+                opacity: '1'
+            };
+        }
+    });
+};
+
+watch(() => route.path, measureNav);
+onMounted(() => {
+    measureNav();
+    window.addEventListener('resize', measureNav);
+});
+onBeforeUnmount(() => window.removeEventListener('resize', measureNav));
+
 const NAV_ITEMS: { to: string; label: string; icon: Component }[] = [
     { to: '/dashboard', label: '概览', icon: LayoutDashboardIcon },
     { to: '/practice', label: '做题', icon: ZapIcon },
@@ -140,3 +175,36 @@ onMounted(() => {
     window.scrollTo(0, 0);
 });
 </script>
+
+<style scoped>
+.nav-indicator {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    top: 0;
+    border-radius: 8px;
+    background: var(--color-brand-soft);
+    transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1),
+        height 380ms cubic-bezier(0.32, 0.72, 0, 1),
+        opacity 160ms ease;
+    pointer-events: none;
+}
+.mobile-indicator {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--color-brand);
+    transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1),
+        width 380ms cubic-bezier(0.32, 0.72, 0, 1),
+        opacity 160ms ease;
+    pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .nav-indicator,
+    .mobile-indicator {
+        transition: opacity 150ms linear;
+    }
+}
+</style>
