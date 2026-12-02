@@ -309,6 +309,7 @@ const typeMap: Record<string, string> = {
     JUDGE: '判断',
     BLANK: '填空',
     SUBJECTIVE: '主观',
+    CODE: '代码',
     COMPOSITE: '综合',
     IMAGE: '图片'
 };

@@ -27,6 +27,15 @@ public class Quiz {
 
     private Integer questionCount;
 
+    /** 卷面总分；老卷子为空时按题目数算 */
+    private Double totalScore;
+
+    /** 建议时长（分钟） */
+    private Integer durationMinutes;
+
+    /** 组卷蓝图快照 */
+    private String blueprintJson;
+
     /** 0 进行中，1 已交卷 */
     private Integer status;
 

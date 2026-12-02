@@ -36,7 +36,7 @@ import java.util.List;
 public class QuestionServiceImpl implements QuestionService {
 
     private static final List<String> TYPES = Arrays.asList(
-            "SINGLE", "MULTIPLE", "JUDGE", "BLANK", "SUBJECTIVE", "IMAGE"
+            "SINGLE", "MULTIPLE", "JUDGE", "BLANK", "SUBJECTIVE", "CODE", "COMPOSITE", "IMAGE"
     );
 
     private final QuestionMapper questionMapper;

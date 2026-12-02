@@ -7,7 +7,7 @@
   "required": ["type", "stem", "total_score", "difficulty", "bloom", "source", "knowledge", "evidence", "explain"],
   "properties": {
     "type": {
-      "enum": ["SINGLE", "MULTIPLE", "JUDGE", "BLANK", "SUBJECTIVE", "COMPOSITE"]
+      "enum": ["SINGLE", "MULTIPLE", "JUDGE", "BLANK", "SUBJECTIVE", "COMPOSITE", "CODE"]
     },
     "stem": { "type": "string", "minLength": 4, "maxLength": 2000 },
     "options": {

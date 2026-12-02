@@ -249,6 +249,8 @@ public class QuestionExcelService {
             case "判断", "JUDGE" -> "JUDGE";
             case "填空", "BLANK" -> "BLANK";
             case "简答", "主观", "SUBJECTIVE" -> "SUBJECTIVE";
+            case "代码", "CODE" -> "CODE";
+            case "综合", "COMPOSITE" -> "COMPOSITE";
             case "图片", "IMAGE" -> "IMAGE";
             default -> throw new IllegalArgumentException("未知题型：" + raw);
         };
@@ -332,6 +334,8 @@ public class QuestionExcelService {
             case "JUDGE" -> "判断";
             case "BLANK" -> "填空";
             case "SUBJECTIVE" -> "主观";
+            case "CODE" -> "代码";
+            case "COMPOSITE" -> "综合";
             case "IMAGE" -> "图片";
             default -> type;
         };

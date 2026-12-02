@@ -16,4 +16,5 @@ public class QuizQuestionVO {
     private List<String> options;
     private Integer difficulty;
     private Integer sort;
+    private Double score;
 }

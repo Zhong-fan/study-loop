@@ -275,6 +275,8 @@ const types = [
     { value: 'JUDGE', label: '判断' },
     { value: 'BLANK', label: '填空' },
     { value: 'SUBJECTIVE', label: '主观' },
+    { value: 'CODE', label: '代码' },
+    { value: 'COMPOSITE', label: '综合' },
     { value: 'IMAGE', label: '图片' }
 ];
 
@@ -361,7 +363,7 @@ const typeMap: Record<string, string> = {
     MULTIPLE: '多选',
     JUDGE: '判断',
     BLANK: '填空',
-    SUBJECTIVE: '主观',
+    SUBJECTIVE: '主观', CODE: '代码', COMPOSITE: '综合',
     IMAGE: '图片'
 };
 const typeText = (t: string) => typeMap[t] || t;
