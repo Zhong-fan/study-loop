@@ -28,6 +28,11 @@ export const deleteChapter = (id: number) => http.delete(`/chapters/${id}`);
 /** 资料 */
 export const getMaterials = (courseId: number) => http.get('/materials', { courseId });
 
+export const getAssessment = (courseId: number) => http.get(`/courses/${courseId}/assessment`);
+
+export const extractAssessment = (courseId: number, materialId: number) =>
+    http.post(`/courses/${courseId}/assessment/extract`, {}, { params: { materialId }, timeout: 300000 });
+
 export const uploadMaterial = (form: FormData) =>
     http.post('/materials', form, { headers: { 'Content-Type': 'multipart/form-data' } });
 
