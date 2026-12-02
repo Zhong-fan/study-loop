@@ -11,6 +11,7 @@
             <el-button @click="load">查询</el-button>
             <el-button @click="openImport">导入</el-button>
             <el-button @click="exportAll">导出</el-button>
+            <el-button :loading="generating" @click="generate">AI 生成</el-button>
             <el-button type="primary" @click="openCreate">新建题目</el-button>
         </div>
 
@@ -263,7 +264,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { downloadFile } from '@/utils/request';
-import { aiGradeQuestion, createQuestion, deleteQuestion, downloadQuestionTemplate, exportQuestions, getChapters, getCourses, getKnowledgeByChapter, getQuestion, getQuestions, importQuestions, updateQuestion } from '@/api';
+import { aiGradeQuestion, createQuestion, deleteQuestion, downloadQuestionTemplate, exportQuestions, getChapters, getCourses, getKnowledgeByChapter, getQuestion, getQuestions, generateQuestions, importQuestions, updateQuestion } from '@/api';
 
 const route = useRoute();
 const router = useRouter();
@@ -278,6 +279,7 @@ const types = [
 ];
 
 const loading = ref(false);
+const generating = ref(false);
 const saving = ref(false);
 const rows = ref<any[]>([]);
 const courses = ref<any[]>([]);
@@ -388,6 +390,21 @@ const load = async () => {
         total.value = data.total;
     } finally {
         loading.value = false;
+    }
+};
+
+const generate = async () => {
+    if (!filter.courseId) {
+        ElMessage.warning('先在筛选里选一门课');
+        return;
+    }
+    generating.value = true;
+    try {
+        const result: any = await generateQuestions(Number(filter.courseId), 2);
+        ElMessage.success(`生成 ${result.questions} 道（${result.knowledge} 个知识点，失败 ${result.failed}）`);
+        await load();
+    } finally {
+        generating.value = false;
     }
 };
 

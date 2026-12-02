@@ -7,6 +7,7 @@ import com.studyloop.practice.dto.QuestionCreateRequest;
 import com.studyloop.practice.dto.QuestionDraftRequest;
 import com.studyloop.practice.dto.QuestionUpdateRequest;
 import com.studyloop.practice.service.QuestionDraftService;
+import com.studyloop.practice.service.QuestionGenerateService;
 import com.studyloop.practice.service.QuestionExcelService;
 import com.studyloop.practice.service.QuestionService;
 import com.studyloop.practice.vo.ImportResultVO;
@@ -41,12 +42,21 @@ public class QuestionController {
     private final QuestionService questionService;
     private final QuestionDraftService draftService;
     private final QuestionExcelService excelService;
+    private final QuestionGenerateService generateService;
 
     public QuestionController(QuestionService questionService, QuestionDraftService draftService,
-                              QuestionExcelService excelService) {
+                              QuestionExcelService excelService, QuestionGenerateService generateService) {
         this.questionService = questionService;
         this.draftService = draftService;
         this.excelService = excelService;
+        this.generateService = generateService;
+    }
+
+    @Operation(summary = "按知识点批量生成题目（核心 3 题，普通 2 题，单次最多 3 个知识点）")
+    @PostMapping("/generate")
+    public Result<java.util.Map<String, Object>> generate(@RequestParam Long courseId,
+                                                          @RequestParam(defaultValue = "2") int limit) {
+        return Result.ok(generateService.generate(UserContext.requireUserId(), courseId, limit));
     }
 
     @Operation(summary = "把 AI 草稿存入题库（含知识点关联与评分点）")
