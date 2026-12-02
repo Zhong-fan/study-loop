@@ -45,7 +45,7 @@ public class KnowledgeExtractServiceImpl implements KnowledgeExtractService {
     private static final Logger LOG = LoggerFactory.getLogger(KnowledgeExtractServiceImpl.class);
 
     /** 每批最多几页，控制单次 prompt 长度 */
-    private static final int BATCH_SIZE = 4;
+    private static final int BATCH_SIZE = 1;
 
     private final MaterialPageMapper pageMapper;
     private final KnowledgeMapper knowledgeMapper;
@@ -71,7 +71,6 @@ public class KnowledgeExtractServiceImpl implements KnowledgeExtractService {
         List<MaterialPage> pages = pageMapper.selectList(new LambdaQueryWrapper<MaterialPage>()
                 .eq(MaterialPage::getMaterialId, materialId)
                 .eq(MaterialPage::getUserId, userId)
-                .eq(MaterialPage::getParseStatus, "SUCCESS")
                 .orderByAsc(MaterialPage::getPageNo));
 
         List<MaterialPage> usable = pages.stream()

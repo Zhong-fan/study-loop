@@ -19,6 +19,9 @@ public interface MaterialPageService {
      */
     int parsePdf(Long materialId, Long userId, InputStream inputStream);
 
+    /** 解析 PPT/PPTX，一页幻灯片对应一条 material_page */
+    int parsePpt(Long materialId, Long userId, InputStream inputStream, String fileType);
+
     /** 某一份资料的全部页文本 */
     List<MaterialPageVO> listByMaterial(Long materialId);
 

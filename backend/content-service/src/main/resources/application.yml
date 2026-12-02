@@ -16,6 +16,12 @@ spring:
     username: root
     password: root123456
   cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 5000
+            readTimeout: 300000
     nacos:
       discovery:
         ip: ${NACOS_IP:127.0.0.1}
