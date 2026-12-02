@@ -57,7 +57,9 @@
                     </div>
                 </div>
 
-                <div v-if="open === row.id" class="mt-4 border-t border-line-soft pt-4">
+                <div class="answer-collapse" :class="{ open: open === row.id }">
+                <div class="answer-inner">
+                <div class="mt-4 border-t border-line-soft pt-4">
                     <div v-if="row.options?.length" class="space-y-2">
                         <div
                             v-for="(option, i) in row.options"
@@ -72,6 +74,8 @@
                     <p class="mt-3 text-sm"><span class="text-xs text-ink-muted">答案</span> {{ (row.answer || []).join('、') || '—' }}</p>
                     <p v-if="row.analysis" class="mt-2 text-sm text-ink-muted">解析：{{ row.analysis }}</p>
                     <p v-if="row.quote" class="mt-2 text-xs text-ink-muted">原文：{{ row.quote }}</p>
+                </div>
+                </div>
                 </div>
             </article>
         </div>
@@ -129,3 +133,22 @@ onMounted(async () => {
     }
 });
 </script>
+
+<style scoped>
+.answer-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 240ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.answer-collapse.open {
+    grid-template-rows: 1fr;
+}
+.answer-inner {
+    overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+    .answer-collapse {
+        transition: none;
+    }
+}
+</style>

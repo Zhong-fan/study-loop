@@ -8,7 +8,7 @@
 
         <template v-else>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div v-for="item in statCards" :key="item.label" class="rounded-xl border border-line bg-surface p-4">
+                <div v-for="(item, index) in statCards" :key="item.label" class="rounded-xl border border-line bg-surface p-4" :style="{ viewTransitionName: ['stat-total', 'stat-due', 'stat-mastered', 'stat-streak'][index] }">
                     <div class="flex items-center gap-2 text-xs text-ink-muted">
                         <span class="size-1.5 rounded-full" :style="{ background: item.color }"></span>
                         <span>{{ item.label }}</span>

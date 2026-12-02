@@ -104,3 +104,27 @@
 .app-ui .el-tag { border-radius: 999px; }
 .app-ui .el-alert { border-radius: var(--radius-md); }
 .app-ui .el-pagination { justify-content: flex-end; }
+
+/* 同上：跨页共享元素默认时长，减弱动效下只保留淡入 */
+::view-transition-group(*) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation-duration: 150ms;
+  }
+}
+
+/* 课程抽屉的行→面板位移由 WAAPI 控制，关掉 Element 默认右侧滑入 */
+.course-drawer .el-drawer,
+.course-drawer.el-drawer {
+  transition: none !important;
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .course-drawer .el-drawer,
+  .course-drawer.el-drawer {
+    transition: none !important;
+  }
+}

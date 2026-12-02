@@ -31,26 +31,26 @@
         </section>
 
         <section class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div class="rounded-xl border border-line bg-surface p-4">
+            <button type="button" class="rounded-xl border border-line bg-surface p-4 text-left transition-colors hover:bg-surface-2" style="view-transition-name: stat-mastered" @click="goStats">
                 <p class="text-xs text-ink-muted">已掌握</p>
                 <p class="mt-2 text-2xl font-semibold text-ink-strong">{{ overview.masteredQuestions }}</p>
                 <p class="text-xs text-ink-subtle">个知识点</p>
-            </div>
-            <div class="rounded-xl border border-line bg-surface p-4">
+            </button>
+            <button type="button" class="rounded-xl border border-line bg-surface p-4 text-left transition-colors hover:bg-surface-2" style="view-transition-name: stat-reviewed" @click="goStats">
                 <p class="text-xs text-ink-muted">今天已复习</p>
                 <p class="mt-2 text-2xl font-semibold text-ink-strong">{{ overview.reviewedToday }}</p>
                 <p class="text-xs text-ink-subtle">道题</p>
-            </div>
-            <div class="rounded-xl border border-line bg-surface p-4">
+            </button>
+            <button type="button" class="rounded-xl border border-line bg-surface p-4 text-left transition-colors hover:bg-surface-2" style="view-transition-name: stat-total" @click="goStats">
                 <p class="text-xs text-ink-muted">题库题量</p>
                 <p class="mt-2 text-2xl font-semibold text-ink-strong">{{ overview.totalQuestions }}</p>
                 <p class="text-xs text-ink-subtle">道</p>
-            </div>
-            <div class="rounded-xl border border-line bg-surface p-4">
+            </button>
+            <button type="button" class="rounded-xl border border-line bg-surface p-4 text-left transition-colors hover:bg-surface-2" style="view-transition-name: stat-streak" @click="goStats">
                 <p class="text-xs text-ink-muted">连续复习</p>
                 <p class="mt-2 text-2xl font-semibold text-ink-strong">{{ overview.streakDays }}</p>
                 <p class="text-xs text-ink-subtle">天</p>
-            </div>
+            </button>
         </section>
 
         <section class="mt-4 rounded-xl border border-line bg-surface p-5">
@@ -65,7 +65,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { getDueQuestions, getOverview, getTrend } from '@/api';
 import BaseChart from '@/components/base-chart.vue';
@@ -83,6 +83,23 @@ const overview = ref<any>({
     reviewedToday: 0,
     totalReviews: 0
 });
+
+const goStats = async () => {
+    const navigate = async () => {
+        await router.push('/stats');
+        await nextTick();
+    };
+    const start = (document as any).startViewTransition;
+    if (!start) {
+        await navigate();
+        return;
+    }
+    try {
+        await start.call(document, navigate).finished;
+    } catch {
+        // 用户快速返回或浏览器取消转场：导航已经发生，忽略即可
+    }
+};
 
 const dueCount = computed(() => questions.value.length);
 const pendingCount = computed(() => pending.value.length);

@@ -27,7 +27,7 @@
                             <th class="w-40 px-3 py-2.5 text-right font-medium">操作</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <transition-group name="row-move" tag="tbody">
                         <tr v-for="row in rows" :key="row.id" class="border-t border-line-soft">
                             <td class="max-w-[360px] truncate px-4 py-3 text-ink">{{ row.stem }}</td>
                             <td class="px-3 py-3">
@@ -51,7 +51,7 @@
                                 <button type="button" class="text-xs text-danger hover:underline" @click="remove(row)">删除</button>
                             </td>
                         </tr>
-                        <tr v-if="!rows.length">
+                        <tr v-if="!rows.length" key="empty">
                             <td colspan="6" class="px-4 py-12 text-center text-sm text-ink-muted">
                                 <p>题库还是空的</p>
                                 <div class="mt-3 flex justify-center gap-2">
@@ -60,7 +60,7 @@
                                 </div>
                             </td>
                         </tr>
-                    </tbody>
+                    </transition-group>
                 </table>
             </div>
             <div class="flex items-center justify-between border-t border-line px-4 py-3 text-xs text-ink-muted">
