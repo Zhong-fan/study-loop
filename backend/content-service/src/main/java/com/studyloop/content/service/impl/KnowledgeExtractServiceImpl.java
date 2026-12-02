@@ -28,6 +28,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -45,7 +48,8 @@ public class KnowledgeExtractServiceImpl implements KnowledgeExtractService {
     private static final Logger LOG = LoggerFactory.getLogger(KnowledgeExtractServiceImpl.class);
 
     /** 每批最多几页，控制单次 prompt 长度 */
-    private static final int BATCH_SIZE = 1;
+    private static final int BATCH_SIZE = 2;
+    private static final int AI_THREADS = 4;
 
     private final MaterialPageMapper pageMapper;
     private final KnowledgeMapper knowledgeMapper;
@@ -112,25 +116,44 @@ public class KnowledgeExtractServiceImpl implements KnowledgeExtractService {
         int duplicates = 0;
         int evidenceCount = 0;
 
+        // 先把所有批次并发发给 AI，再在主线程按顺序入库。
+        // 这样 26 页 PPT 不会被网关串行拖到 10 分钟以上，也不存在多线程写库的问题。
+        List<List<MaterialPage>> batches = new ArrayList<>();
         for (int i = 0; i < usable.size(); i += BATCH_SIZE) {
-            List<MaterialPage> batch = usable.subList(i, Math.min(i + BATCH_SIZE, usable.size()));
-            List<Map<String, Object>> payloadPages = new ArrayList<>();
-            for (MaterialPage page : batch) {
-                Map<String, Object> item = new HashMap<>();
-                item.put("page", page.getPageNo());
-                item.put("text", page.getContent());
-                payloadPages.add(item);
+            batches.add(usable.subList(i, Math.min(i + BATCH_SIZE, usable.size())));
+        }
+
+        ExecutorService pool = Executors.newFixedThreadPool(Math.min(AI_THREADS, batches.size()));
+        List<Future<List<JsonNode>>> futures = new ArrayList<>();
+        try {
+            for (List<MaterialPage> batch : batches) {
+                futures.add(pool.submit(() -> {
+                    List<Map<String, Object>> payloadPages = new ArrayList<>();
+                    for (MaterialPage page : batch) {
+                        Map<String, Object> item = new HashMap<>();
+                        item.put("page", page.getPageNo());
+                        item.put("text", page.getContent());
+                        payloadPages.add(item);
+                    }
+                    Map<String, Object> body = new HashMap<>();
+                    body.put("materialId", materialId);
+                    body.put("pages", payloadPages);
+                    return aiClient.extract(userId, body).getData();
+                }));
             }
+        } finally {
+            pool.shutdown();
+        }
 
-            Map<String, Object> body = new HashMap<>();
-            body.put("materialId", materialId);
-            body.put("pages", payloadPages);
-
+        int failedBatches = 0;
+        for (int i = 0; i < batches.size(); i++) {
             List<JsonNode> candidates;
             try {
-                candidates = aiClient.extract(userId, body).getData();
+                candidates = futures.get(i).get();
             } catch (Exception e) {
-                throw new BizException(ErrorCode.SYSTEM_ERROR, "知识点抽取失败：" + e.getMessage());
+                failedBatches++;
+                LOG.warn("知识点抽取第 {} 批失败: {}", i + 1, e.getMessage());
+                continue;
             }
             if (candidates == null || candidates.isEmpty()) {
                 continue;
@@ -191,6 +214,7 @@ public class KnowledgeExtractServiceImpl implements KnowledgeExtractService {
         result.put("created", created);
         result.put("duplicates", duplicates);
         result.put("evidence", evidenceCount);
+        result.put("failedBatches", failedBatches);
         return result;
     }
 
