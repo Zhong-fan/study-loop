@@ -148,7 +148,7 @@ async function main() {
         await page.locator('article').first().getByRole('link', { name: '重练' }).click();
         await page.waitForURL('**/#/practice?questionId=*');
         await expectVisible(page.locator('.practice'));
-        await expectVisible(page.getByText('Q?', { exact: true }));
+        await expectVisible(page.locator('.practice h1'));
     });
 
     await step('打开资料与工具', async () => {
