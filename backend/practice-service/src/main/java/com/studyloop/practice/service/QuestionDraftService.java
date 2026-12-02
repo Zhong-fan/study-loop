@@ -1,5 +1,6 @@
 package com.studyloop.practice.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studyloop.common.exception.BizException;
 import com.studyloop.common.result.ErrorCode;
@@ -50,6 +51,20 @@ public class QuestionDraftService {
             QuestionDraftRequest draft = drafts.get(i);
             if (draft.getKnowledge() == null || draft.getKnowledge().isEmpty()) {
                 throw new BizException(ErrorCode.PARAM_ERROR, "第 " + (i + 1) + " 题没有关联知识点");
+            }
+
+            String stem = draft.getStem() == null ? "" : draft.getStem().trim();
+            if (stem.isEmpty()) {
+                throw new BizException(ErrorCode.PARAM_ERROR, "第 " + (i + 1) + " 题题干为空");
+            }
+            Long duplicated = questionMapper.selectCount(new LambdaQueryWrapper<Question>()
+                    .eq(Question::getUserId, userId)
+                    .eq(Question::getCourseId, courseId)
+                    .eq(Question::getStem, stem)
+                    .eq(Question::getDeleted, 0));
+            if (duplicated != null && duplicated > 0) {
+                throw new BizException(ErrorCode.PARAM_ERROR,
+                        "第 " + (i + 1) + " 题与题库已有题目重复：" + stem.substring(0, Math.min(24, stem.length())));
             }
 
             Question question = buildQuestion(userId, courseId, chapterId, draft);
