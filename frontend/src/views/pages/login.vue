@@ -27,6 +27,25 @@
                     </button>
                 </div>
 
+                <div v-if="remembered.length" class="mb-4">
+                    <Label class="mb-1.5 block text-xs text-ink-muted">已登录账号</Label>
+                    <div class="flex items-center gap-2">
+                        <select
+                            v-model="selectedAccount"
+                            class="h-9 min-w-0 flex-1 rounded-md border border-line bg-reader px-2 text-sm outline-none focus:border-brand"
+                            @change="pickAccount"
+                        >
+                            <option value="">选择账号直接登录</option>
+                            <option v-for="item in remembered" :key="item.username" :value="item.username">
+                                {{ item.nickname || item.username }}（{{ item.username }}）
+                            </option>
+                        </select>
+                        <button type="button" class="text-xs text-ink-muted hover:text-danger" @click="clearAccounts">
+                            清除
+                        </button>
+                    </div>
+                </div>
+
                 <form class="flex flex-col gap-4" novalidate @submit.prevent="submit">
                     <div class="flex flex-col gap-1.5">
                         <Label for="username" class="text-xs text-ink-muted">用户名</Label>
@@ -71,6 +90,11 @@
                         />
                     </div>
 
+                    <label class="flex items-center gap-2 text-xs text-ink-muted">
+                        <input v-model="rememberPassword" type="checkbox" class="size-3.5 accent-[var(--color-brand)]" />
+                        记住密码（只存本机浏览器）
+                    </label>
+
                     <button
                         type="button"
                         class="-mt-1 self-start text-xs text-ink-muted outline-none hover:text-ink"
@@ -103,7 +127,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue';
+import { onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { login, register } from '@/api';
 import { Button } from '@/components/ui/button';
@@ -115,6 +139,9 @@ const route = useRoute();
 const loading = ref(false);
 const showPassword = ref(false);
 const errorMsg = ref('');
+const remembered = ref<any[]>([]);
+const selectedAccount = ref('');
+const rememberPassword = ref(true);
 const registerMode = ref(route.path === '/register');
 const year = new Date().getFullYear();
 
@@ -134,6 +161,60 @@ watch(
         form.confirm = '';
     }
 );
+
+const ACCOUNT_KEY = 'remembered_accounts';
+
+const encodePassword = (value: string) => btoa(encodeURIComponent(value));
+const decodePassword = (value: string) => {
+    try {
+        return decodeURIComponent(atob(value));
+    } catch {
+        return '';
+    }
+};
+
+const loadRemembered = () => {
+    try {
+        remembered.value = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || '[]');
+    } catch {
+        remembered.value = [];
+    }
+};
+
+const saveAccount = (data: any, password: string) => {
+    const item = {
+        username: data.username,
+        nickname: data.nickname || data.username,
+        password: rememberPassword.value && password ? encodePassword(password) : '',
+        lastLogin: Date.now()
+    };
+    const rest = remembered.value.filter((a) => a.username !== item.username);
+    remembered.value = [item, ...rest].slice(0, 8);
+    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(remembered.value));
+};
+
+const pickAccount = () => {
+    const account = remembered.value.find((a) => a.username === selectedAccount.value);
+    if (!account) {
+        return;
+    }
+    form.username = account.username;
+    if (account.password) {
+        form.password = decodePassword(account.password);
+        submit();
+    } else {
+        form.password = '';
+        errorMsg.value = '这个账号没有保存密码，请手动输入';
+    }
+};
+
+const clearAccounts = () => {
+    localStorage.removeItem(ACCOUNT_KEY);
+    remembered.value = [];
+    selectedAccount.value = '';
+};
+
+onMounted(loadRemembered);
 
 const switchMode = (registering: boolean) => {
     router.push(registering ? '/register' : '/login');
@@ -177,14 +258,23 @@ const submit = async () => {
             });
             const data = await login({ username: form.username, password: form.password });
             rememberUser(data);
+            saveAccount(data, form.password);
         } else {
             const data = await login({ username: form.username, password: form.password });
             rememberUser(data);
+            saveAccount(data, form.password);
         }
         (document.activeElement as HTMLElement)?.blur();
         router.push('/dashboard');
     } catch (e: any) {
         errorMsg.value = e?.response?.data?.message || e?.message || '登录失败';
+        if (selectedAccount.value && form.password) {
+            const account = remembered.value.find((a) => a.username === selectedAccount.value);
+            if (account?.password) {
+                account.password = '';
+                localStorage.setItem(ACCOUNT_KEY, JSON.stringify(remembered.value));
+            }
+        }
     } finally {
         loading.value = false;
     }
