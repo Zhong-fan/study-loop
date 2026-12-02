@@ -34,8 +34,7 @@
                                 <span class="rounded-full bg-brand-soft px-2 py-0.5 text-xs text-ink-blue">{{ typeText(row.type) }}</span>
                             </td>
                             <td class="px-3 py-3 text-xs text-ink-muted">
-                                <span v-if="row.materialId">第 {{ row.pageNo }} 页</span>
-                                <span v-else>—</span>
+                                <SourceTag :type="row.materialId ? 'PPT' : 'MANUAL'" />
                             </td>
                             <td class="px-3 py-3 text-xs text-ink-muted">{{ row.difficulty }}</td>
                             <td class="px-3 py-3 text-xs text-ink-muted">{{ row.createdAt }}</td>

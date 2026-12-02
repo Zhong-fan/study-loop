@@ -75,7 +75,7 @@
         <section v-else class="rounded-xl border border-line bg-surface p-6 sm:p-8">
             <div class="mb-3 flex items-center gap-3 text-xs text-ink-muted">
                 <span class="rounded-full bg-brand-soft px-2 py-0.5 text-ink-blue">{{ typeText(current.type) }}</span>
-                <span v-if="current.knowledgeId">知识点 #{{ current.knowledgeId }}</span>
+                <SourceTag v-if="current.materialId" type="PPT" />
             </div>
 
             <h1 class="text-lg font-medium leading-relaxed text-ink-strong sm:text-xl">{{ current.stem }}</h1>

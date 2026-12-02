@@ -29,7 +29,12 @@
                     </thead>
                     <tbody>
                         <tr v-for="row in courses" :key="row.id" class="border-t border-line-soft">
-                            <td class="px-4 py-3 font-medium text-ink">{{ row.name }}</td>
+                            <td class="px-4 py-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-medium text-ink">{{ row.name }}</span>
+                                    <SourceTag v-if="isImported(row)" type="PPT" />
+                                </div>
+                            </td>
                             <td class="max-w-[320px] truncate px-3 py-3 text-ink-muted">{{ row.description || '—' }}</td>
                             <td class="px-3 py-3 text-xs text-ink-muted">{{ row.createdAt }}</td>
                             <td class="px-3 py-3 text-right">
@@ -108,9 +113,7 @@
                     <div class="assessment-components">
                         <span v-for="c in assessment.components || []" :key="c.name">{{ c.name }} {{ c.weight }}%</span>
                     </div>
-                    <p v-if="assessment.quote" class="assessment-quote">
-                        第 {{ assessment.sourcePage }} 页：{{ assessment.quote }}
-                    </p>
+                    
                 </div>
             </div>
 
@@ -423,6 +426,8 @@ const openDetail = async (row: any) => {
     knowledgeName.value = '';
     await loadDetail();
 };
+
+const isImported = (row: any) => /PPT|课件/i.test(row.description || '');
 
 const loadDetail = async () => {
     chapters.value = await getChapters(current.value.id);

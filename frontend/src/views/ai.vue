@@ -76,7 +76,7 @@
                 </el-table-column>
                 <el-table-column label="依据" width="160">
                     <template #default="{ row }">
-                        <span class="text-xs text-ink-muted">{{ evidenceText(row.evidence) }}</span>
+                        <SourceTag type="PPT" />
                     </template>
                 </el-table-column>
                 <template #empty>
