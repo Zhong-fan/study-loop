@@ -36,7 +36,7 @@
                         <div class="mb-2 flex flex-wrap items-center gap-2">
                             <span class="rounded-full bg-brand-soft px-2 py-0.5 text-xs text-ink-blue">{{ typeText(row.type) }}</span>
                             <span v-if="row.knowledgeId" class="text-xs text-ink-muted">知识点 #{{ row.knowledgeId }}</span>
-                            <span v-if="row.materialId" class="text-xs text-ink-muted">第 {{ row.pageNo }} 页</span>
+                            <SourceTag v-if="row.materialId" type="PPT" />
                         </div>
                         <p class="text-sm leading-relaxed text-ink">{{ row.stem }}</p>
                     </div>

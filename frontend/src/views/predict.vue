@@ -48,6 +48,7 @@
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="rounded-full bg-brand-soft px-2 py-0.5 text-xs text-ink-blue">{{ typeText(item.type) }}</span>
+                                <SourceTag v-if="item.evidenceQuote" type="PPT" />
                                 <span class="rounded-full bg-warn-soft px-2 py-0.5 text-xs text-warn">
                                     可能性 {{ Math.round(item.weight * 100) }}%
                                 </span>
@@ -58,8 +59,7 @@
                             <details v-if="item.evidenceQuote" class="mt-2 text-xs text-ink-muted">
                                 <summary class="cursor-pointer text-brand">看依据</summary>
                                 <div class="mt-2 rounded-md bg-reader p-3">
-                                    <p class="mb-1">第 {{ item.evidencePage }} 页</p>
-                                    <p class="leading-relaxed">{{ item.evidenceQuote }}</p>
+                                                                        <p class="leading-relaxed">{{ item.evidenceQuote }}</p>
                                 </div>
                             </details>
                         </div>
