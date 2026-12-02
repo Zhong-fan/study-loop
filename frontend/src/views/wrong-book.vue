@@ -3,9 +3,19 @@
         <header class="mb-4 flex items-end justify-between">
             <div>
                 <h1 class="text-2xl font-semibold tracking-tight text-ink-strong">错题本</h1>
-                <p class="mt-1 text-sm text-ink-muted">最后一次作答仍未满分的题</p>
+                <p class="mt-1 text-sm text-ink-muted">最后一次作答仍未满分的题；答对后自动移出</p>
             </div>
-            <span class="text-xs text-ink-muted">{{ rows.length }} 题</span>
+            <div class="flex items-center gap-2">
+                <select
+                    v-model="courseId"
+                    class="h-8 rounded-md border border-line bg-reader px-2 text-xs outline-none focus:border-brand"
+                    @change="load"
+                >
+                    <option :value="null">全部课程</option>
+                    <option v-for="c in courses" :key="c.id" :value="c.id">{{ c.name }}</option>
+                </select>
+                <span class="text-xs text-ink-muted">{{ rows.length }} 题</span>
+            </div>
         </header>
 
         <div v-if="loading" class="space-y-3">
@@ -70,11 +80,13 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { getWrongQuestions } from '@/api';
+import { getCourses, getWrongQuestions } from '@/api';
 
 const loading = ref(true);
 const rows = ref<any[]>([]);
 const open = ref<number | null>(null);
+const courses = ref<any[]>([]);
+const courseId = ref<number | null>(null);
 
 const typeMap: Record<string, string> = {
     SINGLE: '单选',
@@ -98,9 +110,20 @@ const toggle = (id: number) => {
     open.value = open.value === id ? null : id;
 };
 
+const load = async () => {
+    loading.value = true;
+    try {
+        rows.value = (await getWrongQuestions(courseId.value)) || [];
+    } finally {
+        loading.value = false;
+    }
+};
+
 onMounted(async () => {
     try {
-        rows.value = (await getWrongQuestions()) || [];
+        const data = await getCourses({ page: 1, size: 100 });
+        courses.value = data.records || [];
+        await load();
     } finally {
         loading.value = false;
     }
