@@ -5,9 +5,17 @@
                 <el-select v-model="courseId" placeholder="选择课程" style="width: 200px">
                     <el-option v-for="c in courses" :key="c.id" :label="c.name" :value="c.id" />
                 </el-select>
-                <el-input-number v-model="count" :min="1" :max="50" />
-                <span class="muted">题</span>
-                <el-button type="primary" :loading="loading" @click="generate">生成试卷</el-button>
+                <el-radio-group v-model="mode" size="small">
+                    <el-radio-button value="quick">快速自测</el-radio-button>
+                    <el-radio-button value="exam">按考核方案</el-radio-button>
+                </el-radio-group>
+                <template v-if="mode === 'quick'">
+                    <el-input-number v-model="count" :min="1" :max="50" />
+                    <span class="muted">题</span>
+                </template>
+                <el-button type="primary" :loading="loading" @click="generate">
+                    {{ mode === 'exam' ? '生成模拟卷' : '生成试卷' }}
+                </el-button>
                 <el-button v-if="result" @click="reset">再来一套</el-button>
             </div>
             <div class="muted tip">只抽单选、多选、判断、填空；主观题没法自动判分，不参与组卷。</div>
@@ -24,13 +32,17 @@
         <el-card v-else-if="quiz && !result" class="block">
             <template #header>
                 <div class="card-header">
-                    <span>{{ quiz.title }} · 共 {{ quiz.questions.length }} 题</span>
+                    <span>
+                        {{ quiz.title }} · 共 {{ quiz.questions.length }} 题
+                        <template v-if="quiz.totalScore">· 总分 {{ quiz.totalScore }}</template>
+                        <template v-if="quiz.durationMinutes">· {{ quiz.durationMinutes }} 分钟</template>
+                    </span>
                     <span class="muted">答完记得交卷</span>
                 </div>
             </template>
 
             <div v-for="q in quiz.questions" :key="q.questionId" class="q">
-                <div class="stem">{{ q.sort }}. {{ q.stem }}</div>
+                <div class="stem">{{ q.sort }}. {{ q.stem }} <span class="muted">（{{ q.score }} 分）</span></div>
 
                 <el-radio-group
                     v-if="q.type === 'SINGLE' || q.type === 'JUDGE'"
@@ -74,7 +86,10 @@
         <el-card v-if="result" class="block">
             <div class="score-box">
                 <div class="score">{{ result.score }}</div>
-                <div class="muted">分 · 共 {{ result.total }} 题 · 全对 {{ result.correctCount }} 题</div>
+                <div class="muted">
+                    分 · 共 {{ result.total }} 题 · 全对 {{ result.correctCount }} 题
+                    <template v-if="result.totalScore">· 卷面 {{ result.earnedScore }} / {{ result.totalScore }}</template>
+                </div>
             </div>
 
             <div v-for="item in result.items" :key="item.questionId" class="result-item">
@@ -95,11 +110,12 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
-import { createQuiz, getCourses, getQuiz, submitQuiz } from '@/api';
+import { createQuiz, getAssessment, getCourses, getQuiz, submitQuiz } from '@/api';
 
 const courses = ref<any[]>([]);
 const courseId = ref<number | null>(null);
 const count = ref(10);
+const mode = ref<'quick' | 'exam'>('quick');
 const loading = ref(false);
 const submitting = ref(false);
 const quiz = ref<any>(null);
@@ -121,6 +137,27 @@ const optionsOf = (q: any) => {
     }));
 };
 
+const buildBlueprint = async () => {
+    const scheme: any = await getAssessment(courseId.value);
+    const raw = scheme?.finalExam?.questionTypes || [];
+    const allowed = ['SINGLE', 'MULTIPLE', 'JUDGE', 'BLANK'];
+    let items = raw
+        .filter((t: any) => allowed.includes(t.type))
+        .map((t: any) => ({ type: t.type, count: t.count || 5, score: t.score || 2 }));
+    if (!items.length) {
+        items = [
+            { type: 'SINGLE', count: 20, score: 2 },
+            { type: 'MULTIPLE', count: 10, score: 3 },
+            { type: 'JUDGE', count: 10, score: 1 }
+        ];
+    }
+    return {
+        totalScore: scheme?.finalExam?.totalScore || 100,
+        durationMinutes: scheme?.finalExam?.durationMinutes || 120,
+        items
+    };
+};
+
 const generate = async () => {
     if (!courseId.value) {
         ElMessage.warning('请先选择课程');
@@ -128,7 +165,11 @@ const generate = async () => {
     }
     loading.value = true;
     try {
-        const quizId = await createQuiz({ courseId: courseId.value, count: count.value });
+        const payload: any = { courseId: courseId.value, count: count.value };
+    if (mode.value === 'exam') {
+        payload.blueprint = await buildBlueprint();
+    }
+    const quizId = await createQuiz(payload);
         quiz.value = await getQuiz(quizId);
         result.value = null;
 

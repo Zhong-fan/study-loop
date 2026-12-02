@@ -20,4 +20,7 @@ public class QuizItem {
     private Long questionId;
 
     private Integer sort;
+
+    /** 本题分值 */
+    private Double score;
 }

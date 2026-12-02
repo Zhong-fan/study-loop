@@ -76,7 +76,12 @@ public class DraftGenerateServiceImpl implements DraftGenerateService {
                 List<String> problems = new ArrayList<>();
                 for (JsonNode item : root) {
                     if (!(item instanceof ObjectNode node)) {
-                        problems.add("元素不是对象");
+                        // 代码题模型有时直接返回一段代码字符串，包成一道可入库的代码题
+                        if (item.isTextual() && "CODE".equals(request.getType())) {
+                            drafts.add(codeFallback(item.asText(), request));
+                        } else {
+                            problems.add("元素不是对象");
+                        }
                         continue;
                     }
                     normalize(node, request.getMaterialId());
@@ -107,6 +112,11 @@ public class DraftGenerateServiceImpl implements DraftGenerateService {
      * - 证据里的 material_id 由服务端覆盖，防止模型编造。
      */
     private void normalize(ObjectNode node, Long materialId) {
+        String nodeType = node.path("type").asText();
+        boolean choice = "SINGLE".equals(nodeType) || "MULTIPLE".equals(nodeType) || "JUDGE".equals(nodeType);
+        if (!choice) {
+            node.remove("options");
+        }
         JsonNode options = node.path("options");
         if (options instanceof com.fasterxml.jackson.databind.node.ArrayNode array) {
             for (int i = 0; i < array.size(); i++) {
@@ -134,6 +144,13 @@ public class DraftGenerateServiceImpl implements DraftGenerateService {
 
         if (!expectedType.equals(node.path("type").asText())) {
             errors.add("题型应为 " + expectedType);
+        }
+        boolean choice = "SINGLE".equals(expectedType) || "MULTIPLE".equals(expectedType) || "JUDGE".equals(expectedType);
+        if (!choice && node.path("options").isArray() && !node.path("options").isEmpty()) {
+            errors.add(expectedType + " 不应带 options");
+        }
+        if ("BLANK".equals(expectedType) && !node.path("stem").asText("").contains("__")) {
+            errors.add("填空题题干必须包含下划线空位");
         }
 
         // 证据必须来自调用方给的原文，不允许模型自己编
@@ -209,8 +226,20 @@ public class DraftGenerateServiceImpl implements DraftGenerateService {
                     .collect(Collectors.joining("\n", "原文证据：\n", "\n"));
         }
 
+        String typeRule = switch (request.getType()) {
+            case "SINGLE" -> "单选题：4 个选项，answer 1 个字母；options 必填。";
+            case "MULTIPLE" -> "多选题：4 个选项，answer 2~3 个字母；options 必填。";
+            case "JUDGE" -> "判断题：options 固定 [\"正确\",\"错误\"]，answer 只填 [\"A\"] 或 [\"B\"]。";
+            case "BLANK" -> "填空题：题干用 ____ 留空，不要 options；answer 给 1~3 个可接受答案。";
+            case "SUBJECTIVE" -> "主观题（简答/论述）：不要 options；answer 写参考答案，题干要求分点作答。";
+            case "COMPOSITE" -> "综合题：不要 options；必须给 sub_questions，小问分值合计等于 total_score。";
+            case "CODE" -> "代码题：不要 options；题干给编程要求与输入输出，answer 写参考代码，explain 写评分点。";
+            default -> "按题型 " + request.getType() + " 的标准格式输出。";
+        };
+
         return """
                 请基于下面的知识点出 %d 道题，题型为 %s。
+                题型要求：%s
                 每道题输出一个对象，全部放在一个 JSON 数组里，结构：
                 {
                   "type": "%s",
@@ -232,12 +261,12 @@ public class DraftGenerateServiceImpl implements DraftGenerateService {
                 - 单选/判断 1 个知识点，多选 2~3 个，综合题 5~8 个（1 主考点 + 若干关联 + 1 易混）；
                 - 综合题必须有小问 sub_questions，小问分值之和等于 total_score，每个小题的评分点分值之和等于该小题分值；
                 - evidence 至少一条，页码和原文要来自上面的证据；
-                - 题干用中文，选择题提供 4 个选项。
+                - 题干用中文；选择题提供 4 个选项，其他题型不要 options。
 
                 可用知识点：
                 %s
                 %s
-                """.formatted(request.getCount(), request.getType(), request.getType(), kps, evidence);
+                """.formatted(request.getCount(), request.getType(), typeRule, request.getType(), kps, evidence);
     }
 
     private String retryHint(List<String> errors) {
@@ -245,6 +274,35 @@ public class DraftGenerateServiceImpl implements DraftGenerateService {
             return "";
         }
         return "\n\n上一次输出有不合格项，请修正后重新输出完整数组：\n- " + String.join("\n- ", errors);
+    }
+
+    private ObjectNode codeFallback(String code, DraftGenerateRequest request) {
+        ObjectNode node = objectMapper.createObjectNode();
+        node.put("type", "CODE");
+        node.put("stem", "请根据知识点编写代码，并说明关键步骤与运行结果。");
+        node.put("total_score", 10);
+        node.put("difficulty", 3);
+        node.put("bloom", "APPLY");
+        node.put("source", "AI");
+        node.put("explain", "按参考实现、边界处理和关键步骤评分");
+        node.putArray("answer").add(code.trim());
+        var knowledge = node.putArray("knowledge").addObject();
+        knowledge.put("knowledge_id", request.getKnowledge().get(0).getId());
+        knowledge.put("weight", 1);
+        knowledge.put("role", "PRIMARY");
+        var evidence = node.putArray("evidence").addObject();
+        if (request.getEvidence() != null && !request.getEvidence().isEmpty()) {
+            var first = request.getEvidence().get(0);
+            evidence.put("material_id", request.getMaterialId() == null ? 1 : request.getMaterialId());
+            evidence.put("page", first.getPage() == null ? 1 : first.getPage());
+            evidence.put("quote", first.getQuote() == null ? "代码题" : first.getQuote());
+        } else {
+            evidence.put("material_id", request.getMaterialId() == null ? 1 : request.getMaterialId());
+            evidence.put("page", 1);
+            evidence.put("quote", "代码题");
+        }
+        node.putArray("sub_questions");
+        return node;
     }
 
     private String stripFence(String content) {

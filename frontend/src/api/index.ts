@@ -86,7 +86,7 @@ export const getWeakChapters = () => http.get('/review/stats/weak-chapters');
 export const getTrend = (days = 30) => http.get('/review/stats/trend', { days });
 
 /** 自测组卷 */
-export const createQuiz = (data: { courseId: number; count: number; title?: string }) =>
+export const createQuiz = (data: { courseId: number; count?: number; title?: string; blueprint?: any }) =>
     http.post('/quizzes', data);
 
 export const getQuiz = (id: number) => http.get(`/quizzes/${id}`);

@@ -1,6 +1,7 @@
 package com.studyloop.practice.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studyloop.common.context.UserContext;
 import com.studyloop.common.exception.BizException;
 import com.studyloop.common.result.ErrorCode;
@@ -29,8 +30,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 组卷与交卷判分。
@@ -53,31 +56,38 @@ public class QuizServiceImpl implements QuizService {
     private final QuizAnswerMapper quizAnswerMapper;
     private final QuestionMapper questionMapper;
     private final ReviewService reviewService;
+    private final ObjectMapper objectMapper;
 
     public QuizServiceImpl(QuizMapper quizMapper,
                            QuizItemMapper quizItemMapper,
                            QuizAnswerMapper quizAnswerMapper,
                            QuestionMapper questionMapper,
-                           ReviewService reviewService) {
+                           ReviewService reviewService, ObjectMapper objectMapper) {
         this.quizMapper = quizMapper;
         this.quizItemMapper = quizItemMapper;
         this.quizAnswerMapper = quizAnswerMapper;
         this.questionMapper = questionMapper;
         this.reviewService = reviewService;
+        this.objectMapper = objectMapper;
     }
 
     @Override
     @Transactional
     public Long create(QuizCreateRequest request) {
         Long userId = UserContext.requireUserId();
+        if (request.getBlueprint() != null
+                && request.getBlueprint().getItems() != null
+                && !request.getBlueprint().getItems().isEmpty()) {
+            return createFromBlueprint(userId, request);
+        }
 
-        // RAND() 在几百条数据上完全够用；数据量大了再换成"先取 id 再抽样"
+        int count = request.getCount() == null ? 10 : request.getCount();
         QueryWrapper<Question> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
         wrapper.eq("deleted", 0);
         wrapper.eq("course_id", request.getCourseId());
         wrapper.in("type", OBJECTIVE_TYPES);
-        wrapper.last("ORDER BY RAND() LIMIT " + request.getCount());
+        wrapper.last("ORDER BY RAND() LIMIT " + count);
 
         List<Question> questions = questionMapper.selectList(wrapper);
         if (questions.isEmpty()) {
@@ -91,6 +101,7 @@ public class QuizServiceImpl implements QuizService {
                 ? "自测 " + LocalDateTime.now().toLocalDate()
                 : request.getTitle().trim());
         quiz.setQuestionCount(questions.size());
+        quiz.setTotalScore((double) questions.size());
         quiz.setStatus(0);
         quiz.setCreatedAt(LocalDateTime.now());
         quizMapper.insert(quiz);
@@ -101,6 +112,73 @@ public class QuizServiceImpl implements QuizService {
             item.setQuizId(quiz.getId());
             item.setQuestionId(question.getId());
             item.setSort(sort++);
+            item.setScore(1.0);
+            quizItemMapper.insert(item);
+        }
+        return quiz.getId();
+    }
+
+    /** 按蓝图组卷：每种题型按数量抽题，按设定分值计分 */
+    private Long createFromBlueprint(Long userId, QuizCreateRequest request) {
+        Set<Long> used = new LinkedHashSet<>();
+        List<QuizItem> items = new ArrayList<>();
+        double totalScore = 0;
+        int sort = 1;
+
+        for (QuizCreateRequest.Item spec : request.getBlueprint().getItems()) {
+            String type = spec.getType() == null ? "" : spec.getType().toUpperCase();
+            if (!OBJECTIVE_TYPES.contains(type)) {
+                continue;
+            }
+            int need = spec.getCount() == null ? 1 : Math.max(1, Math.min(spec.getCount(), 50));
+            double score = spec.getScore() == null ? 1 : Math.max(0.5, spec.getScore());
+
+            QueryWrapper<Question> wrapper = new QueryWrapper<>();
+            wrapper.eq("user_id", userId);
+            wrapper.eq("deleted", 0);
+            wrapper.eq("course_id", request.getCourseId());
+            wrapper.eq("type", type);
+            if (!used.isEmpty()) {
+                wrapper.notIn("id", used);
+            }
+            wrapper.last("ORDER BY RAND() LIMIT " + need);
+            for (Question question : questionMapper.selectList(wrapper)) {
+                if (!used.add(question.getId())) {
+                    continue;
+                }
+                QuizItem item = new QuizItem();
+                item.setQuestionId(question.getId());
+                item.setSort(sort++);
+                item.setScore(score);
+                items.add(item);
+                totalScore += score;
+            }
+        }
+
+        if (items.isEmpty()) {
+            throw new BizException(ErrorCode.BUSINESS_ERROR, "题库里没有蓝图要求的题型，先生成一些客观题");
+        }
+
+        Quiz quiz = new Quiz();
+        quiz.setUserId(userId);
+        quiz.setCourseId(request.getCourseId());
+        quiz.setTitle(request.getTitle() == null || request.getTitle().isBlank()
+                ? "模拟卷 " + LocalDateTime.now().toLocalDate()
+                : request.getTitle().trim());
+        quiz.setQuestionCount(items.size());
+        quiz.setTotalScore(totalScore);
+        quiz.setDurationMinutes(request.getBlueprint().getDurationMinutes());
+        try {
+            quiz.setBlueprintJson(objectMapper.writeValueAsString(request.getBlueprint()));
+        } catch (Exception ignored) {
+            // 蓝图快照只是审计信息，写不进去不影响组卷
+        }
+        quiz.setStatus(0);
+        quiz.setCreatedAt(LocalDateTime.now());
+        quizMapper.insert(quiz);
+
+        for (QuizItem item : items) {
+            item.setQuizId(quiz.getId());
             quizItemMapper.insert(item);
         }
         return quiz.getId();
@@ -121,6 +199,8 @@ public class QuizServiceImpl implements QuizService {
         vo.setId(quiz.getId());
         vo.setTitle(quiz.getTitle());
         vo.setStatus(quiz.getStatus());
+        vo.setTotalScore(quiz.getTotalScore());
+        vo.setDurationMinutes(quiz.getDurationMinutes());
 
         List<QuizQuestionVO> questions = new ArrayList<>();
         for (QuizItem item : items) {
@@ -135,6 +215,7 @@ public class QuizServiceImpl implements QuizService {
             q.setOptions(JsonConverter.toList(question.getOptions()));
             q.setDifficulty(question.getDifficulty());
             q.setSort(item.getSort());
+            q.setScore(item.getScore());
             questions.add(q);
         }
         vo.setQuestions(questions);
@@ -159,7 +240,8 @@ public class QuizServiceImpl implements QuizService {
             }
         }
 
-        double scoreSum = 0;
+        double earned = 0;
+        double possible = 0;
         int correctCount = 0;
         List<QuizResultVO.Item> resultItems = new ArrayList<>();
 
@@ -173,7 +255,9 @@ public class QuizServiceImpl implements QuizService {
             List<String> yours = submitted.getOrDefault(item.getQuestionId(), new ArrayList<>());
             double score = yours.isEmpty() ? 0 : AnswerJudge.judge(question.getType(), correct, yours);
 
-            scoreSum += score;
+            double itemScore = item.getScore() == null ? 1 : item.getScore();
+            possible += itemScore;
+            earned += score * itemScore;
             if (score >= 1.0) {
                 correctCount++;
             }
@@ -201,7 +285,7 @@ public class QuizServiceImpl implements QuizService {
             resultItems.add(resultItem);
         }
 
-        double total = items.isEmpty() ? 0 : scoreSum / items.size() * 100;
+        double total = possible <= 0 ? 0 : earned / possible * 100;
         quiz.setStatus(1);
         quiz.setScore(Math.round(total * 10) / 10.0);
         quiz.setSubmittedAt(LocalDateTime.now());
@@ -210,6 +294,8 @@ public class QuizServiceImpl implements QuizService {
         QuizResultVO vo = new QuizResultVO();
         vo.setQuizId(quizId);
         vo.setScore(quiz.getScore());
+        vo.setEarnedScore(Math.round(earned * 10) / 10.0);
+        vo.setTotalScore(Math.round(possible * 10) / 10.0);
         vo.setTotal(items.size());
         vo.setCorrectCount(correctCount);
         vo.setItems(resultItems);

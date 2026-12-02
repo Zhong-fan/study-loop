@@ -85,7 +85,7 @@ const items = ref<any[]>([]);
 const lowConfidence = computed(() => items.value.some((item) => !item.evidenceQuote));
 
 const typeText = (type: string) =>
-    ({ SINGLE: '单选', MULTIPLE: '多选', JUDGE: '判断', BLANK: '填空', SUBJECTIVE: '简答', COMPOSITE: '综合题' } as any)[type] || type;
+    ({ SINGLE: '单选', MULTIPLE: '多选', JUDGE: '判断', BLANK: '填空', SUBJECTIVE: '简答', CODE: '代码', COMPOSITE: '综合题' } as any)[type] || type;
 
 const build = async () => {
     loading.value = true;

@@ -15,6 +15,12 @@ public class QuizResultVO {
     /** 百分制 */
     private double score;
 
+    /** 卷面得分（非百分制） */
+    private double earnedScore;
+
+    /** 卷面总分 */
+    private double totalScore;
+
     private int total;
 
     private int correctCount;
@@ -29,6 +35,12 @@ public class QuizResultVO {
         private List<String> yourAnswer;
         private List<String> correctAnswer;
         private double score;
+
+    /** 卷面得分（非百分制） */
+    private double earnedScore;
+
+    /** 卷面总分 */
+    private double totalScore;
         private String analysis;
     }
 }
