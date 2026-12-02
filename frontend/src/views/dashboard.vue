@@ -90,7 +90,7 @@ const goStats = async () => {
         await nextTick();
     };
     const start = (document as any).startViewTransition;
-    if (!start) {
+    if (!start || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         await navigate();
         return;
     }

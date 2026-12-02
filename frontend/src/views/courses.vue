@@ -422,6 +422,8 @@ const remove = async (row: any) => {
 };
 
 const lastRowRect = ref<DOMRect | null>(null);
+let closeToken = 0;
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const drawerEl = () => document.querySelector('.el-drawer') as HTMLElement | null;
 
@@ -430,13 +432,14 @@ const openDetail = async (row: any, event?: MouseEvent) => {
     activeChapter.value = null;
     knowledges.value = [];
     knowledgeName.value = '';
+    closeToken += 1;
     const target = event?.currentTarget as HTMLElement | undefined;
     lastRowRect.value = target?.getBoundingClientRect() ?? null;
     detailVisible.value = true;
     await loadDetail();
     await nextTick();
     const drawer = drawerEl();
-    if (drawer && lastRowRect.value) {
+    if (drawer && lastRowRect.value && !reducedMotion()) {
         const box = drawer.getBoundingClientRect();
         const dx = lastRowRect.value.left - box.left;
         const dy = lastRowRect.value.top - box.top;
@@ -451,8 +454,9 @@ const openDetail = async (row: any, event?: MouseEvent) => {
 };
 
 const closeDetail = async () => {
+    const token = ++closeToken;
     const drawer = drawerEl();
-    if (drawer && lastRowRect.value) {
+    if (drawer && lastRowRect.value && !reducedMotion()) {
         const box = drawer.getBoundingClientRect();
         const dx = lastRowRect.value.left - box.left;
         const dy = lastRowRect.value.top - box.top;
@@ -465,7 +469,9 @@ const closeDetail = async () => {
         );
         await anim.finished.catch(() => undefined);
     }
-    detailVisible.value = false;
+    if (token === closeToken) {
+        detailVisible.value = false;
+    }
 };
 
 const isImported = (row: any) => /PPT|课件/i.test(row.description || '');

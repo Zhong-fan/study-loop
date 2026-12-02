@@ -80,7 +80,7 @@
                 <SourceTag v-if="current.materialId" type="PPT" />
             </div>
 
-            <h1 class="text-lg font-medium leading-relaxed text-ink-strong sm:text-xl">{{ current.stem }}</h1>
+            <h1 ref="stemEl" tabindex="-1" class="text-lg font-medium leading-relaxed text-ink-strong outline-none sm:text-xl">{{ current.stem }}</h1>
 
             <div v-if="isChoice" class="mt-6 space-y-2.5">
                 <button
@@ -209,7 +209,7 @@
 
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { aiGradeQuestion, getDueQuestions, getQuestion, rateQuestion, submitQuestionAnswer } from '@/api';
@@ -444,9 +444,13 @@ const rate = async (rating: number) => {
     }
 };
 
-const next = () => {
+const stemEl = ref<HTMLElement | null>(null);
+
+const next = async () => {
     index.value += 1;
     resetCard();
+    await nextTick();
+    stemEl.value?.focus({ preventScroll: true });
 };
 
 const skip = () => {
