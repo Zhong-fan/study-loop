@@ -151,4 +151,4 @@ export const parseMaterial = (id: number) => http.post(`/materials/${id}/parse`)
 
 /** 从资料里自动抽取知识点（全自动入库，重复运行不重复） */
 export const extractKnowledge = (courseId: number, chapterId: number, materialId: number) =>
-    http.post('/knowledge/extract', {}, { params: { courseId, chapterId, materialId } });
+    http.post('/knowledge/extract', {}, { params: { courseId, chapterId, materialId }, timeout: 300000 });
