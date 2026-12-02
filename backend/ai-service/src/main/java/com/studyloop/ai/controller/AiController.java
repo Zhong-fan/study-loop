@@ -33,6 +33,7 @@ public class AiController {
     private final com.studyloop.ai.service.DraftGenerateService draftGenerateService;
     private final com.studyloop.ai.service.ExamExtractService examExtractService;
     private final AiConfigService aiConfigService;
+    private final com.studyloop.ai.service.impl.AssessmentExtractServiceImpl assessmentExtractService;
     private final AiProperties properties;
 
     public AiController(AiService aiService, PageParseService pageParseService,
@@ -40,6 +41,7 @@ public class AiController {
                         com.studyloop.ai.service.DraftGenerateService draftGenerateService,
                         com.studyloop.ai.service.ExamExtractService examExtractService,
                         AiConfigService aiConfigService,
+                        com.studyloop.ai.service.impl.AssessmentExtractServiceImpl assessmentExtractService,
                         AiProperties properties) {
         this.aiService = aiService;
         this.pageParseService = pageParseService;
@@ -47,6 +49,7 @@ public class AiController {
         this.draftGenerateService = draftGenerateService;
         this.examExtractService = examExtractService;
         this.aiConfigService = aiConfigService;
+        this.assessmentExtractService = assessmentExtractService;
         this.properties = properties;
     }
 
@@ -81,6 +84,12 @@ public class AiController {
     @PostMapping("/extract-exam-items")
     public Result<List<JsonNode>> extractExamItems(@RequestBody Map<String, Object> body) {
         return Result.ok(examExtractService.extract(body));
+    }
+
+    @Operation(summary = "从课件抽取考核方案（期末占比/成绩组成/题型分值）")
+    @PostMapping("/extract-assessment")
+    public Result<JsonNode> extractAssessment(@RequestBody Map<String, Object> body) {
+        return Result.ok(assessmentExtractService.extract(body));
     }
 
     @Operation(summary = "按知识点生成题目草稿（严格 Schema + 业务校验）")

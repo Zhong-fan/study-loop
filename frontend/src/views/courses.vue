@@ -95,6 +95,25 @@
 
         <!-- 章节与资料 -->
         <el-drawer v-model="detailVisible" :title="current?.name" size="620px">
+            <div class="assessment">
+                <div class="assessment-head">
+                    <h4>考核方案</h4>
+                    <el-button size="small" :loading="assessmentLoading" @click="runAssessment">从课件抽取</el-button>
+                </div>
+                <div v-if="assessment" class="assessment-body">
+                    <el-tag size="small" :type="assessment.sourceType === 'PPT' ? 'success' : 'info'">
+                        {{ assessment.sourceType === 'PPT' ? '来自课件' : '默认方案' }}
+                    </el-tag>
+                    <span class="assessment-final">期末 {{ assessment.finalExamWeight }}%</span>
+                    <div class="assessment-components">
+                        <span v-for="c in assessment.components || []" :key="c.name">{{ c.name }} {{ c.weight }}%</span>
+                    </div>
+                    <p v-if="assessment.quote" class="assessment-quote">
+                        第 {{ assessment.sourcePage }} 页：{{ assessment.quote }}
+                    </p>
+                </div>
+            </div>
+
             <h4>章节</h4>
             <div class="row">
                 <el-input v-model="chapterTitle" placeholder="新章节名称" style="width: 220px" />
@@ -221,6 +240,8 @@ import {
     getChapters,
     getCourses,
     getKnowledgeByChapter,
+    getAssessment,
+    extractAssessment,
     getMaterialPages,
     getMaterials,
     extractKnowledge,
@@ -246,6 +267,8 @@ const current = ref<any>(null);
 const chapters = ref<any[]>([]);
 const materials = ref<any[]>([]);
 const chapterTitle = ref('');
+const assessment = ref<any>(null);
+const assessmentLoading = ref(false);
 
 const activeChapter = ref<any>(null);
 const knowledges = ref<any[]>([]);
@@ -404,6 +427,21 @@ const openDetail = async (row: any) => {
 const loadDetail = async () => {
     chapters.value = await getChapters(current.value.id);
     materials.value = await getMaterials(current.value.id);
+    assessment.value = await getAssessment(current.value.id);
+};
+
+const runAssessment = async () => {
+    if (!materials.value.length) {
+        ElMessage.warning('先上传一份课件');
+        return;
+    }
+    assessmentLoading.value = true;
+    try {
+        assessment.value = await extractAssessment(current.value.id, materials.value[0].id);
+        ElMessage.success('考核方案已更新');
+    } finally {
+        assessmentLoading.value = false;
+    }
 };
 
 /** 页面解析：把这份资料的文字页逐页交给大模型，产出结构化内容 */
@@ -480,6 +518,43 @@ onMounted(load);
 </script>
 
 <style scoped>
+.assessment {
+    margin-bottom: 18px;
+    padding: 12px;
+    border: 1px solid var(--sl-border);
+    border-radius: 8px;
+}
+.assessment-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.assessment-head h4 {
+    margin: 0;
+}
+.assessment-body {
+    margin-top: 8px;
+    font-size: 13px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+.assessment-final {
+    font-weight: 600;
+}
+.assessment-components {
+    display: flex;
+    gap: 10px;
+    color: var(--sl-text-secondary);
+}
+.assessment-quote {
+    flex-basis: 100%;
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--sl-muted);
+}
+
 .page {
     padding: 20px;
 }
