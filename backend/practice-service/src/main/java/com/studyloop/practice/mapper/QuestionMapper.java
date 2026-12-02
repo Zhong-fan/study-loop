@@ -19,6 +19,7 @@ public interface QuestionMapper extends BaseMapper<Question> {
      * 用窗口函数而不是 GROUP_CONCAT，避免长历史被截断。
      */
     @Select("""
+            <script>
             SELECT q.* FROM question q
             JOIN (
                 SELECT question_id, score,
@@ -26,9 +27,11 @@ public interface QuestionMapper extends BaseMapper<Question> {
                 FROM attempt
                 WHERE user_id = #{userId}
             ) a ON a.question_id = q.id AND a.rn = 1
-            WHERE q.user_id = #{userId} AND q.deleted = 0 AND a.score < 1
+            WHERE q.user_id = #{userId} AND q.deleted = 0 AND a.score &lt; 1
+            <if test="courseId != null">AND q.course_id = #{courseId}</if>
             ORDER BY q.updated_at DESC
             LIMIT 200
+            </script>
             """)
-    List<Question> selectWrongBook(@Param("userId") Long userId);
+    List<Question> selectWrongBook(@Param("userId") Long userId, @Param("courseId") Long courseId);
 }
