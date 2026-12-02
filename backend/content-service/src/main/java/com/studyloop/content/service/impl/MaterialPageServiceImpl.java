@@ -14,6 +14,13 @@ import com.studyloop.content.vo.PageSearchHitVO;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.poi.hslf.usermodel.HSLFSlide;
+import org.apache.poi.hslf.usermodel.HSLFSlideShow;
+import org.apache.poi.hslf.usermodel.HSLFTextShape;
+import org.apache.poi.xslf.usermodel.XMLSlideShow;
+import org.apache.poi.xslf.usermodel.XSLFShape;
+import org.apache.poi.xslf.usermodel.XSLFSlide;
+import org.apache.poi.xslf.usermodel.XSLFTextShape;
 import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
@@ -78,6 +85,72 @@ public class MaterialPageServiceImpl implements MaterialPageService {
             log.warn("解析 PDF 失败，materialId={}", materialId, e);
         }
         return saved;
+    }
+
+    @Override
+    public int parsePpt(Long materialId, Long userId, InputStream inputStream, String fileType) {
+        int saved = 0;
+        try {
+            if ("pptx".equalsIgnoreCase(fileType)) {
+                try (XMLSlideShow ppt = new XMLSlideShow(inputStream)) {
+                    int pageNo = 0;
+                    for (XSLFSlide slide : ppt.getSlides()) {
+                        pageNo++;
+                        if (pageNo > MAX_PAGES) {
+                            break;
+                        }
+                        StringBuilder text = new StringBuilder();
+                        for (XSLFShape shape : slide.getShapes()) {
+                            if (shape instanceof XSLFTextShape textShape) {
+                                String value = textShape.getText();
+                                if (value != null && !value.isBlank()) {
+                                    text.append(value.trim()).append('\n');
+                                }
+                            }
+                        }
+                        saved += saveSlidePage(materialId, userId, pageNo, text.toString());
+                    }
+                }
+            } else {
+                try (HSLFSlideShow ppt = new HSLFSlideShow(inputStream)) {
+                    int pageNo = 0;
+                    for (HSLFSlide slide : ppt.getSlides()) {
+                        pageNo++;
+                        if (pageNo > MAX_PAGES) {
+                            break;
+                        }
+                        StringBuilder text = new StringBuilder();
+                        for (var shape : slide.getShapes()) {
+                            if (shape instanceof HSLFTextShape textShape) {
+                                String value = textShape.getText();
+                                if (value != null && !value.isBlank()) {
+                                    text.append(value.trim()).append('\n');
+                                }
+                            }
+                        }
+                        saved += saveSlidePage(materialId, userId, pageNo, text.toString());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("解析 PPT 失败，materialId={}", materialId, e);
+        }
+        return saved;
+    }
+
+    private int saveSlidePage(Long materialId, Long userId, int pageNo, String content) {
+        if (content == null || content.isBlank()) {
+            return 0;
+        }
+        MaterialPage page = new MaterialPage();
+        page.setMaterialId(materialId);
+        page.setUserId(userId);
+        page.setPageNo(pageNo);
+        page.setContent(content.trim());
+        page.setDocType("PPT");
+        page.setCreatedAt(LocalDateTime.now());
+        pageMapper.insert(page);
+        return 1;
     }
 
     @Override

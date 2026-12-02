@@ -91,11 +91,15 @@ public class MaterialServiceImpl implements MaterialService {
 
         materialMapper.insert(material);
 
-        // PDF 顺手抽一次文字；解析失败不影响上传结果，只记日志，并把失败写进任务表
-        if ("pdf".equals(extension)) {
+        // PDF / PPT 顺手抽一次文字；解析失败不影响上传结果，只记日志，并把失败写进任务表
+        if ("pdf".equals(extension) || "ppt".equals(extension) || "pptx".equals(extension)) {
             Task task = startParseTask(course.getUserId(), material.getId());
             try (InputStream in = fileStorage.open(fileKey)) {
-                pageService.parsePdf(material.getId(), course.getUserId(), in);
+                if ("pdf".equals(extension)) {
+                    pageService.parsePdf(material.getId(), course.getUserId(), in);
+                } else {
+                    pageService.parsePpt(material.getId(), course.getUserId(), in, extension);
+                }
                 finishTask(task, null);
             } catch (Exception e) {
                 log.warn("资料解析失败，materialId={}", material.getId(), e);

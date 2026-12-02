@@ -35,7 +35,8 @@ public class LlmClient {
         return call(systemPrompt, Map.of(
                 "model", properties.getModel(),
                 "instructions", systemPrompt,
-                "input", userPrompt
+                "input", userPrompt,
+                "max_output_tokens", 1600
         ));
     }
 
