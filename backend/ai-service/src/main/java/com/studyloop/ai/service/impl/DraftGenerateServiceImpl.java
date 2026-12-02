@@ -116,6 +116,11 @@ public class DraftGenerateServiceImpl implements DraftGenerateService {
         boolean choice = "SINGLE".equals(nodeType) || "MULTIPLE".equals(nodeType) || "JUDGE".equals(nodeType);
         if (!choice) {
             node.remove("options");
+            // 非选择题模型偶尔把参考答案输出成字符串，统一成数组
+            if (node.path("answer").isTextual()) {
+                String answer = node.path("answer").asText();
+                node.putArray("answer").add(answer);
+            }
         }
         JsonNode options = node.path("options");
         if (options instanceof com.fasterxml.jackson.databind.node.ArrayNode array) {
