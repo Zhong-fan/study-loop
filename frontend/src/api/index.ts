@@ -55,6 +55,9 @@ export const exportQuestions = (params: { courseId?: number | null; type?: strin
 };
 export const downloadQuestionTemplate = () =>
     downloadFile('/questions/template/excel', 'question-import-template.xlsx');
+export const generateQuestions = (courseId: number, limit = 2) =>
+    http.post('/questions/generate', {}, { params: { courseId, limit }, timeout: 300000 });
+
 export const createQuestion = (data: object) => http.post('/questions', data);
 
 export const getQuestion = (id: number) => http.get(`/questions/${id}`);
