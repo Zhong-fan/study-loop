@@ -69,6 +69,19 @@ desktop.ini
 # ---- 本地笔记与截图（不入库）----
 notes/
 
+# ---- 软件质量管理课程作业（与代码仓库无关）----
+软件质量管理作业/
+
+# ---- Office 文档一律不入库（课程文档、报告、表格）----
+*.doc
+*.docx
+*.dot
+*.xls
+*.xlsx
+*.ppt
+*.pptx
+*.pdf
+
 # ---- 与仓库无关的本地目录 ----
 .pnpm-store/
 DeepSeekHarness生成/
