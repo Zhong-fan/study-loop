@@ -256,7 +256,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onMounted, reactive, ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { downloadFile, openBlob } from '@/utils/request';
@@ -692,6 +692,11 @@ const removeMaterial = async (row: any) => {
 };
 
 onMounted(load);
+
+onBeforeUnmount(() => {
+    // 离开页面后停止异步抽取轮询
+    extractToken++;
+});
 </script>
 
 <style scoped>

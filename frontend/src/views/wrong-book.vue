@@ -8,6 +8,7 @@
             <div class="flex items-center gap-2">
                 <select
                     v-model="courseId"
+                    aria-label="按课程筛选错题"
                     class="h-8 rounded-md border border-line bg-reader px-2 text-xs outline-none focus:border-brand"
                     @change="load"
                 >

@@ -51,13 +51,13 @@
                     <p class="text-sm font-medium leading-relaxed text-ink">{{ q.sort }}. {{ q.stem }} <span class="text-xs font-normal text-ink-muted">（{{ q.score }} 分）</span></p>
 
                     <div v-if="q.type === 'SINGLE' || q.type === 'JUDGE'" class="mt-3 grid gap-2 sm:grid-cols-2">
-                        <button v-for="(opt, i) in optionsOf(q)" :key="i" type="button" class="rounded-lg border px-3 py-2 text-left text-sm transition-colors" :class="optionClass(q, opt.value)" @click="selectOption(q, opt.value)">
+                        <button v-for="(opt, i) in optionsOf(q)" :key="i" type="button" class="rounded-lg border px-3 py-2 text-left text-sm transition-colors" :class="optionClass(q, opt.value)" :aria-pressed="answers[q.questionId] === opt.value" @click="selectOption(q, opt.value)">
                             {{ opt.label }}
                         </button>
                     </div>
 
                     <div v-else-if="q.type === 'MULTIPLE'" class="mt-3 grid gap-2 sm:grid-cols-2">
-                        <button v-for="(opt, i) in optionsOf(q)" :key="i" type="button" class="rounded-lg border px-3 py-2 text-left text-sm transition-colors" :class="optionClass(q, opt.value)" @click="toggleOption(q, opt.value)">
+                        <button v-for="(opt, i) in optionsOf(q)" :key="i" type="button" class="rounded-lg border px-3 py-2 text-left text-sm transition-colors" :class="optionClass(q, opt.value)" :aria-pressed="Array.isArray(answers[q.questionId]) && answers[q.questionId].includes(opt.value)" @click="toggleOption(q, opt.value)">
                             {{ opt.label }}
                         </button>
                     </div>
@@ -73,7 +73,7 @@
             </div>
         </section>
 
-        <section v-if="result" class="rounded-xl border border-line bg-surface">
+        <section v-if="result" role="status" aria-live="polite" class="rounded-xl border border-line bg-surface">
             <header class="flex flex-wrap items-baseline gap-3 border-b border-line-soft px-4 py-4">
                 <b class="text-3xl font-semibold text-ink-strong">{{ result.score }}</b>
                 <span class="text-sm text-ink-muted">分 · 共 {{ result.total }} 题 · 全对 {{ result.correctCount }} 题</span>
