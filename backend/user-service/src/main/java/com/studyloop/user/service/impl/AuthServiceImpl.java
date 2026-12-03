@@ -7,6 +7,7 @@ import com.studyloop.user.dto.RegisterRequest;
 import com.studyloop.user.entity.User;
 import com.studyloop.user.mapper.UserMapper;
 import com.studyloop.user.service.AuthService;
+import com.studyloop.user.service.LoginAttemptService;
 import com.studyloop.user.util.JwtHelper;
 import com.studyloop.user.vo.LoginVO;
 import com.studyloop.common.exception.BizException;
@@ -14,6 +15,7 @@ import com.studyloop.common.result.ErrorCode;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Set;
 
 /**
  * 注册与登录。
@@ -24,15 +26,25 @@ import java.time.LocalDateTime;
 @Service
 public class AuthServiceImpl implements AuthService {
 
-    private final UserMapper userMapper;
+    private static final Set<String> WEAK_PASSWORDS = Set.of(
+            "12345678", "123456789", "password", "password1", "qwerty123",
+            "admin123", "11111111", "abc12345", "a1234567"
+    );
 
-    public AuthServiceImpl(UserMapper userMapper) {
+    private final UserMapper userMapper;
+    private final LoginAttemptService loginAttempts;
+
+    public AuthServiceImpl(UserMapper userMapper, LoginAttemptService loginAttempts) {
         this.userMapper = userMapper;
+        this.loginAttempts = loginAttempts;
     }
 
     @Override
     public Long register(RegisterRequest request) {
         String username = request.getUsername().trim();
+        if (WEAK_PASSWORDS.contains(request.getPassword().toLowerCase())) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "密码过于常见，请换一个字母和数字组合");
+        }
 
         QueryWrapper<User> wrapper = new QueryWrapper<>();
         wrapper.eq("username", username);
@@ -58,6 +70,8 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public LoginVO login(LoginRequest request) {
+        String attemptKey = request.getUsername().trim();
+        loginAttempts.checkAllowed(attemptKey);
         QueryWrapper<User> wrapper = new QueryWrapper<>();
         wrapper.eq("username", request.getUsername().trim());
         User user = userMapper.selectOne(wrapper);
@@ -65,8 +79,10 @@ public class AuthServiceImpl implements AuthService {
         // 用户不存在和密码错误返回同一句提示，避免别人拿接口试出哪些用户名存在
         if (user == null || user.getDeleted() == 1
                 || !BCrypt.checkpw(request.getPassword(), user.getPassword())) {
+            loginAttempts.recordFailure(attemptKey);
             throw new BizException(ErrorCode.BUSINESS_ERROR, "用户名或密码错误");
         }
+        loginAttempts.recordSuccess(attemptKey);
 
         LoginVO vo = new LoginVO();
         String role = user.getRole() == null ? "STUDENT" : user.getRole();
