@@ -278,6 +278,8 @@ import {
     getMaterialPages,
     getMaterials,
     extractKnowledge,
+    extractKnowledgeAsync,
+    getKnowledgeTask,
     parseMaterial,
     searchMaterial,
     updateCourse,
@@ -585,6 +587,7 @@ const parseOne = async (row: any) => {
 
 /** 知识点抽取：需要先选章节，抽完直接入库 */
 const extractingId = ref<number | null>(null);
+const extractPercent = ref(0);
 const extractOne = async (row: any) => {
     const chapterId = row.chapterId || activeChapter.value?.id;
     if (!chapterId) {
@@ -592,14 +595,30 @@ const extractOne = async (row: any) => {
         return;
     }
     extractingId.value = row.id;
+    extractPercent.value = 0;
     try {
-        const result = await extractKnowledge(current.value.id, chapterId, row.id);
-        ElMessage.success(`新增 ${result.created} 个知识点，跳过重复 ${result.duplicates} 个`);
-        if (activeChapter.value && activeChapter.value.id === chapterId) {
-            knowledges.value = await getKnowledgeByChapter(chapterId);
+        const taskId = await extractKnowledgeAsync(current.value.id, chapterId, row.id);
+        ElMessage.info('已开始抽取，长课件可以继续做别的事');
+        for (let i = 0; i < 450; i++) {
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+            const task = await getKnowledgeTask(taskId);
+            extractPercent.value = task.progress || 0;
+            if (task.status === 'SUCCESS') {
+                const result = task.result || {};
+                ElMessage.success(`新增 ${result.created ?? 0} 个知识点，跳过重复 ${result.duplicates ?? 0} 个`);
+                if (activeChapter.value && activeChapter.value.id === chapterId) {
+                    knowledges.value = await getKnowledgeByChapter(chapterId);
+                }
+                return;
+            }
+            if (task.status === 'FAILED') {
+                throw new Error(task.error || '抽取失败');
+            }
         }
+        throw new Error('抽取超时，请稍后在知识点列表确认结果');
     } finally {
         extractingId.value = null;
+        extractPercent.value = 0;
     }
 };
 

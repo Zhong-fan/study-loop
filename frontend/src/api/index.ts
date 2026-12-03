@@ -166,3 +166,8 @@ export const parseMaterial = (id: number) => http.post(`/materials/${id}/parse`)
 /** 从资料里自动抽取知识点（全自动入库，重复运行不重复） */
 export const extractKnowledge = (courseId: number, chapterId: number, materialId: number) =>
     http.post('/knowledge/extract', {}, { params: { courseId, chapterId, materialId }, timeout: 300000 });
+
+export const extractKnowledgeAsync = (courseId: number, chapterId: number, materialId: number) =>
+    http.post('/knowledge/extract-async', {}, { params: { courseId, chapterId, materialId } });
+
+export const getKnowledgeTask = (id: number) => http.get(`/knowledge/tasks/${id}`);

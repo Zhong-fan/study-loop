@@ -4,6 +4,7 @@ import com.studyloop.common.context.UserContext;
 import com.studyloop.common.result.Result;
 import com.studyloop.content.dto.KnowledgeRequest;
 import com.studyloop.content.service.KnowledgeExtractService;
+import com.studyloop.content.service.KnowledgeExtractTaskService;
 import com.studyloop.content.service.KnowledgeService;
 import com.studyloop.content.vo.KnowledgeVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,10 +29,13 @@ public class KnowledgeController {
 
     private final KnowledgeService knowledgeService;
     private final KnowledgeExtractService extractService;
+    private final KnowledgeExtractTaskService taskService;
 
-    public KnowledgeController(KnowledgeService knowledgeService, KnowledgeExtractService extractService) {
+    public KnowledgeController(KnowledgeService knowledgeService, KnowledgeExtractService extractService,
+                               KnowledgeExtractTaskService taskService) {
         this.knowledgeService = knowledgeService;
         this.extractService = extractService;
+        this.taskService = taskService;
     }
 
     @Operation(summary = "某章下的知识点")
@@ -95,5 +99,20 @@ public class KnowledgeController {
         UserContext.requireAdmin();
         Long userId = UserContext.requireUserId();
         return Result.ok(extractService.extract(userId, courseId, chapterId, materialId));
+    }
+
+    @Operation(summary = "异步抽取知识点（建任务后立即返回，前端轮询）")
+    @PostMapping("/extract-async")
+    public Result<Long> extractAsync(@RequestParam Long courseId,
+                                     @RequestParam Long chapterId,
+                                     @RequestParam Long materialId) {
+        UserContext.requireAdmin();
+        return Result.ok(taskService.start(UserContext.requireUserId(), courseId, chapterId, materialId));
+    }
+
+    @Operation(summary = "查询知识点抽取任务状态")
+    @GetMapping("/tasks/{id}")
+    public Result<java.util.Map<String, Object>> task(@PathVariable Long id) {
+        return Result.ok(taskService.get(UserContext.requireUserId(), id));
     }
 }
