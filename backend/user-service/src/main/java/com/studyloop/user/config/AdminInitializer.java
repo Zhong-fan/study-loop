@@ -33,7 +33,7 @@ public class AdminInitializer implements ApplicationRunner {
     public AdminInitializer(UserMapper userMapper,
                             @Value("${app.admin.username:admin}") String adminUsername,
                             @Value("${app.admin.password:123456}") String adminPassword,
-                            @Value("${APP_ENV:dev}") String appEnv) {
+                            @Value("${APP_ENV:prod}") String appEnv) {
         this.userMapper = userMapper;
         this.adminUsername = adminUsername;
         this.adminPassword = adminPassword;

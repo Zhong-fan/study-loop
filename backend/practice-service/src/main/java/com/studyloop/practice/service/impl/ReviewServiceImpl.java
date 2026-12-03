@@ -383,8 +383,9 @@ public class ReviewServiceImpl implements ReviewService {
         Long userId = UserContext.requireUserId();
 
         Question question = questionMapper.selectById(questionId);
-        if (question == null || question.getDeleted() == 1 || !userId.equals(question.getUserId())) {
-            throw new BizException(ErrorCode.NOT_FOUND, "题目不存在");
+        if (question == null || question.getDeleted() == 1 || !userId.equals(question.getUserId())
+                || !"ACCEPTED".equals(question.getReviewStatus())) {
+            throw new BizException(ErrorCode.NOT_FOUND, "题目不存在或未通过审核");
         }
         return question;
     }
