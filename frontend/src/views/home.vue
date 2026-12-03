@@ -61,7 +61,7 @@
             <header class="flex h-14 shrink-0 items-center justify-between border-b border-line bg-surface px-4 md:px-5">
                 <div class="flex items-center gap-2.5">
                     <span class="text-base font-semibold tracking-tight text-brand md:hidden">CMMR</span>
-                    <h1 class="hidden text-sm font-medium text-ink md:block">{{ pageTitle }}</h1>
+                    <span class="hidden text-sm font-medium text-ink md:block">{{ pageTitle }}</span>
                 </div>
                 <div class="flex items-center gap-2">
                     <RouterLink
