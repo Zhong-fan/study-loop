@@ -92,6 +92,7 @@ public class QuizServiceImpl implements QuizService {
         wrapper.eq("user_id", userId);
         wrapper.eq("deleted", 0);
         wrapper.eq("course_id", request.getCourseId());
+        wrapper.eq("review_status", "ACCEPTED");
         wrapper.in("type", OBJECTIVE_TYPES);
         wrapper.last("ORDER BY RAND() LIMIT " + count);
 
@@ -143,6 +144,7 @@ public class QuizServiceImpl implements QuizService {
             wrapper.eq("user_id", userId);
             wrapper.eq("deleted", 0);
             wrapper.eq("course_id", request.getCourseId());
+            wrapper.eq("review_status", "ACCEPTED");
             wrapper.eq("type", type);
             if (!used.isEmpty()) {
                 wrapper.notIn("id", used);

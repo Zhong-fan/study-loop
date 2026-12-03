@@ -67,6 +67,7 @@ public class QuestionServiceImpl implements QuestionService {
         question.setQuote(request.getQuote());
         question.setType(request.getType());
         question.setBloom("UNDERSTAND");
+        question.setReviewStatus("ACCEPTED");
         question.setStem(request.getStem().trim());
         question.setOptions(JsonConverter.toJson(request.getOptions()));
         question.setAnswer(JsonConverter.toJson(request.getAnswer()));
@@ -146,6 +147,18 @@ public class QuestionServiceImpl implements QuestionService {
             result.add(toVO(question));
         }
         return result;
+    }
+
+    @Override
+    public void review(Long id, String status) {
+        String normalized = status == null ? "" : status.toUpperCase();
+        if (!java.util.Set.of("ACCEPTED", "REJECTED", "PENDING").contains(normalized)) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "审核状态只能是 ACCEPTED / REJECTED / PENDING");
+        }
+        Question question = findOwnedQuestion(id);
+        question.setReviewStatus(normalized);
+        question.setUpdatedAt(LocalDateTime.now());
+        questionMapper.updateById(question);
     }
 
     @Override
@@ -256,6 +269,7 @@ public class QuestionServiceImpl implements QuestionService {
         vo.setQuote(question.getQuote());
         vo.setType(question.getType());
         vo.setBloom(question.getBloom());
+        vo.setReviewStatus(question.getReviewStatus());
         vo.setStem(question.getStem());
         vo.setOptions(JsonConverter.toList(question.getOptions()));
         vo.setAnswer(JsonConverter.toList(question.getAnswer()));

@@ -69,6 +69,9 @@ export const getWrongQuestions = (courseId?: number | null) => {
     return http.get(`/questions/wrong-book${query}`);
 };
 
+export const reviewQuestion = (id: number, status: 'ACCEPTED' | 'REJECTED' | 'PENDING') =>
+    http.put(`/questions/${id}/review?status=${status}`, {});
+
 export const updateQuestion = (id: number, data: object) => http.put(`/questions/${id}`, data);
 
 export const deleteQuestion = (id: number) => http.delete(`/questions/${id}`);

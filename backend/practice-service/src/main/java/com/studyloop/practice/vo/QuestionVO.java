@@ -28,6 +28,7 @@ public class QuestionVO {
     private List<String> answer;
     private String analysis;
     private Integer difficulty;
+    private String reviewStatus;
     private Integer status;
     private LocalDateTime createdAt;
 }
