@@ -136,8 +136,9 @@
             >
                 <el-table-column prop="title" label="章节" />
                 <el-table-column prop="sort" label="排序" width="80" />
-                <el-table-column label="操作" width="90">
+                <el-table-column label="操作" width="140">
                     <template #default="{ row }">
+                        <el-button link type="primary" @click.stop="renameChapter(row)">重命名</el-button>
                         <el-button link type="danger" @click.stop="removeChapter(row)">删除</el-button>
                     </template>
                 </el-table-column>
@@ -264,6 +265,7 @@ import {
     createCourse,
     createKnowledge,
     deleteChapter,
+    updateChapter,
     deleteCourse,
     deleteKnowledge,
     deleteMaterial,
@@ -609,6 +611,30 @@ const addChapter = async () => {
     await createChapter(current.value.id, { title: chapterTitle.value });
     chapterTitle.value = '';
     await loadDetail();
+};
+
+const renameChapter = async (row: any) => {
+    let result: any;
+    try {
+        result = await ElMessageBox.prompt('章节名称', '重命名章节', {
+            inputValue: row.title,
+            inputValidator: (value) => (!!value && value.trim().length > 0 ? true : '章节名称不能为空'),
+            confirmButtonText: '保存',
+            cancelButtonText: '取消'
+        });
+    } catch {
+        return;
+    }
+    const title = result.value.trim();
+    if (title === row.title) {
+        return;
+    }
+    await updateChapter(row.id, { title, sort: row.sort });
+    await loadDetail();
+    if (activeChapter.value?.id === row.id) {
+        activeChapter.value = { ...activeChapter.value, title };
+    }
+    ElMessage.success('已重命名');
 };
 
 const removeChapter = async (row: any) => {
