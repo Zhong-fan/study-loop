@@ -29,6 +29,7 @@
 - [命名规范](#命名规范)
 - [开发约定](#开发约定)
 - [前端规范](#前端规范)
+- [贡献](#贡献)
 
 ## 功能特性
 
@@ -409,6 +410,10 @@ material/controller/MaterialController.java
 ## 前端规范
 
 页面文案、反 AI 味门禁、来源标签、状态连续性和动效时长统一写在 [DESIGN.md](DESIGN.md)。新增页面、改文案、改动效、提 PR 都按这份规范验收。
+
+## 贡献
+
+Issue、分支、提交信息、PR 模板和合并条件见 [CONTRIBUTING.md](CONTRIBUTING.md)。前端页面、文案、来源标签和动效按 [DESIGN.md](DESIGN.md) 验收。
 
 ## 说明
 
