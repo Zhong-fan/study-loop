@@ -403,7 +403,10 @@ const generate = async () => {
     generating.value = true;
     try {
         const result: any = await generateQuestions(Number(filter.courseId), 2);
-        ElMessage.success(`生成 ${result.questions} 道（${result.knowledge} 个知识点，失败 ${result.failed}）`);
+        const dist = Object.entries(result.types || {})
+            .map(([type, n]) => `${typeText(type)} ${n}`)
+            .join(' / ');
+        ElMessage.success(`生成 ${result.questions} 道（${result.knowledge} 个知识点，失败 ${result.failed}）${dist ? ' · ' + dist : ''}`);
         await load();
     } finally {
         generating.value = false;

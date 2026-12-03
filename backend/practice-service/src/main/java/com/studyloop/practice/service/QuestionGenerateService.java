@@ -59,6 +59,7 @@ public class QuestionGenerateService {
         int failed = 0;
         int usedKnowledge = 0;
         List<String> errors = new ArrayList<>();
+        Map<String, Integer> types = new LinkedHashMap<>();
 
         for (Map<String, Object> k : picked) {
             if (usedKnowledge >= batch) {
@@ -69,11 +70,15 @@ public class QuestionGenerateService {
             if (ev.isEmpty()) {
                 continue;
             }
+            int typeIndex = usedKnowledge;
             usedKnowledge++;
-            int count = importance(k) >= 4 ? 3 : 2;
+            String questionType = chooseType(k, typeIndex);
+            int count = "SUBJECTIVE".equals(questionType) || "CODE".equals(questionType)
+                    ? 1
+                    : (importance(k) >= 4 ? 3 : 2);
 
             Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("type", "SINGLE");
+            payload.put("type", questionType);
             payload.put("count", count);
             payload.put("materialId", k.get("materialId"));
             payload.put("knowledge", List.of(Map.of("id", knowledgeId, "name", k.get("name"))));
@@ -96,6 +101,19 @@ public class QuestionGenerateService {
                 errors.add(k.get("name") + "：AI 调用失败");
                 continue;
             }
+            if ((drafts == null || drafts.isEmpty()) && !"SINGLE".equals(questionType)) {
+                // 长答案/代码题失败时退回单选，至少不空手而归
+                payload.put("type", "SINGLE");
+                payload.put("count", importance(k) >= 4 ? 3 : 2);
+                try {
+                    drafts = aiDraftClient.generateDrafts(userId, payload).getData();
+                } catch (Exception ignored) {
+                    drafts = null;
+                }
+                if (drafts != null && !drafts.isEmpty()) {
+                    questionType = "SINGLE";
+                }
+            }
             if (drafts == null || drafts.isEmpty()) {
                 failed++;
                 errors.add(k.get("name") + "：没有合格题目");
@@ -106,9 +124,11 @@ public class QuestionGenerateService {
                     drafts, new TypeReference<List<QuestionDraftRequest>>() { });
             for (QuestionDraftRequest request : requests) {
                 try {
-                    saved += draftService.save(userId, courseId,
+                    int added = draftService.save(userId, courseId,
                             k.get("chapterId") == null ? null : ((Number) k.get("chapterId")).longValue(),
                             List.of(request)).size();
+                    saved += added;
+                    types.merge(request.getType() == null ? "SINGLE" : request.getType(), added, Integer::sum);
                 } catch (Exception e) {
                     failed++;
                     errors.add(k.get("name") + "：" + shortMessage(e.getMessage()));
@@ -120,8 +140,26 @@ public class QuestionGenerateService {
         result.put("knowledge", usedKnowledge);
         result.put("questions", saved);
         result.put("failed", failed);
+        result.put("types", types);
         result.put("errors", errors.stream().limit(5).toList());
         return result;
+    }
+
+    /** 按知识点类型轮换题型，保证一次批量不是清一色单选 */
+    private String chooseType(Map<String, Object> k, int index) {
+        String kind = String.valueOf(k.getOrDefault("type", "CONCEPT"));
+        if ("SKILL".equalsIgnoreCase(kind)) {
+            return index % 2 == 0 ? "BLANK" : "CODE";
+        }
+        if ("CASE".equalsIgnoreCase(kind)) {
+            return index % 2 == 0 ? "SUBJECTIVE" : "COMPOSITE";
+        }
+        return switch (index % 4) {
+            case 1 -> "JUDGE";
+            case 2 -> "BLANK";
+            case 3 -> "MULTIPLE";
+            default -> "SINGLE";
+        };
     }
 
     private int importance(Map<String, Object> k) {
