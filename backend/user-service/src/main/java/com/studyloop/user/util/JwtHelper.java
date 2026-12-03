@@ -34,11 +34,17 @@ public class JwtHelper {
     private JwtHelper() {
     }
 
-    /** 把用户 id 写进 token */
+    /** 兼容旧调用：默认学生 */
     public static String create(Long userId) {
+        return create(userId, "STUDENT");
+    }
+
+    /** 把用户 id 和角色写进 token；网关会转发成 X-User-Role */
+    public static String create(Long userId, String role) {
         long expireAt = System.currentTimeMillis() / 1000 + EXPIRE_SECONDS;
         return JWT.create()
                 .setPayload("userId", userId)
+                .setPayload("role", role == null || role.isBlank() ? "STUDENT" : role)
                 .setPayload("exp", expireAt)
                 .setKey(SECRET)
                 .sign();

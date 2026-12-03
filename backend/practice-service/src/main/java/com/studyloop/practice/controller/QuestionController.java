@@ -56,6 +56,7 @@ public class QuestionController {
     @PostMapping("/generate")
     public Result<java.util.Map<String, Object>> generate(@RequestParam Long courseId,
                                                           @RequestParam(defaultValue = "2") int limit) {
+        UserContext.requireAdmin();
         return Result.ok(generateService.generate(UserContext.requireUserId(), courseId, limit));
     }
 
@@ -64,6 +65,7 @@ public class QuestionController {
     public Result<java.util.List<Long>> saveDrafts(@RequestParam Long courseId,
                                                    @RequestParam(required = false) Long chapterId,
                                                    @RequestBody java.util.List<QuestionDraftRequest> drafts) {
+        UserContext.requireAdmin();
         return Result.ok(draftService.save(UserContext.requireUserId(), courseId, chapterId, drafts));
     }
 
@@ -73,6 +75,7 @@ public class QuestionController {
                                               @RequestParam Long courseId,
                                               @RequestParam(required = false) Long chapterId,
                                               @RequestParam(defaultValue = "false") boolean skipInvalid) {
+        UserContext.requireAdmin();
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("请选择要导入的文件");
         }
@@ -136,12 +139,14 @@ public class QuestionController {
     @Operation(summary = "新建题目（自动生成复习卡）")
     @PostMapping
     public Result<Long> create(@RequestBody @Valid QuestionCreateRequest request) {
+        UserContext.requireAdmin();
         return Result.ok(questionService.create(request));
     }
 
     @Operation(summary = "修改题目")
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable Long id, @RequestBody @Valid QuestionUpdateRequest request) {
+        UserContext.requireAdmin();
         questionService.update(id, request);
         return Result.ok();
     }
@@ -149,6 +154,7 @@ public class QuestionController {
     @Operation(summary = "删除题目")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
+        UserContext.requireAdmin();
         questionService.delete(id);
         return Result.ok();
     }

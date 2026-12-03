@@ -1,5 +1,6 @@
 package com.studyloop.content.controller;
 
+import com.studyloop.common.context.UserContext;
 import com.studyloop.common.result.Result;
 import com.studyloop.content.service.MaterialPageService;
 import com.studyloop.content.service.MaterialParseService;
@@ -58,6 +59,7 @@ public class MaterialController {
                                @RequestParam(required = false) Long chapterId,
                                @RequestParam(required = false) String title,
                                @RequestParam("file") MultipartFile file) {
+        UserContext.requireAdmin();
         return Result.ok(materialService.upload(courseId, chapterId, title, file));
     }
 
@@ -70,6 +72,7 @@ public class MaterialController {
     @Operation(summary = "删除资料")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
+        UserContext.requireAdmin();
         materialService.delete(id);
         return Result.ok();
     }
@@ -127,6 +130,7 @@ public class MaterialController {
     @Operation(summary = "OCR 识别（未配置引擎时返回失败任务，前端降级为图片浏览）")
     @PostMapping("/{id}/ocr")
     public Result<Map<String, Object>> ocr(@PathVariable Long id) {
+        UserContext.requireAdmin();
         return Result.ok(materialService.requestOcr(id));
     }
 
@@ -145,6 +149,7 @@ public class MaterialController {
     @Operation(summary = "页面解析：逐页交给大模型，产出结构化内容与强调信号")
     @PostMapping("/{id}/parse")
     public Result<Map<String, Object>> parse(@PathVariable Long id) {
+        UserContext.requireAdmin();
         Long userId = com.studyloop.common.context.UserContext.requireUserId();
         return Result.ok(parseService.parseMaterial(userId, id));
     }

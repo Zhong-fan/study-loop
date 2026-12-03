@@ -69,11 +69,12 @@ public class AuthServiceImpl implements AuthService {
         }
 
         LoginVO vo = new LoginVO();
-        vo.setToken(JwtHelper.create(user.getId()));
+        String role = user.getRole() == null ? "STUDENT" : user.getRole();
+        vo.setToken(JwtHelper.create(user.getId(), role));
         vo.setUserId(user.getId());
         vo.setUsername(user.getUsername());
         vo.setNickname(user.getNickname());
-        vo.setRole(user.getRole() == null ? "STUDENT" : user.getRole());
+        vo.setRole(role);
         return vo;
     }
 }

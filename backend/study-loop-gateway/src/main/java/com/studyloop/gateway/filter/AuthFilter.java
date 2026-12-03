@@ -57,21 +57,27 @@ public class AuthFilter implements GlobalFilter, Ordered {
             return reject(exchange);
         }
 
-        Long userId = parseUserId(authorization.substring("Bearer ".length()));
-        if (userId == null) {
+        Claims claims = parseClaims(authorization.substring("Bearer ".length()));
+        if (claims == null) {
             return reject(exchange);
         }
 
+        // 先移除客户端伪造的头，再写入网关注入的可信值
         ServerHttpRequest newRequest = exchange.getRequest()
                 .mutate()
-                .header("X-User-Id", String.valueOf(userId))
+                .headers(headers -> headers.remove("X-User-Role"))
+                .header("X-User-Id", String.valueOf(claims.userId()))
+                .header("X-User-Role", claims.role())
                 .build();
 
         return chain.filter(exchange.mutate().request(newRequest).build());
     }
 
-    /** 验签并取出用户 id，任何一步失败都返回 null */
-    private Long parseUserId(String token) {
+    private record Claims(Long userId, String role) {
+    }
+
+    /** 验签并取出用户 id/角色，任何一步失败都返回 null */
+    private Claims parseClaims(String token) {
         try {
             if (!JWTUtil.verify(token, SECRET)) {
                 return null;
@@ -86,7 +92,9 @@ public class AuthFilter implements GlobalFilter, Ordered {
             if (Long.parseLong(expireAt.toString()) < now) {
                 return null;
             }
-            return Long.parseLong(userId.toString());
+            Object role = jwt.getPayload("role");
+            return new Claims(Long.parseLong(userId.toString()),
+                    role == null ? "STUDENT" : role.toString());
         } catch (Exception e) {
             // token 格式不对、被改过、过期，都在这里兜住
             return null;
