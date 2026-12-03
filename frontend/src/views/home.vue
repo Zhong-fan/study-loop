@@ -139,6 +139,8 @@ const measureNav = () => {
                 height: `${active.offsetHeight}px`,
                 opacity: '1'
             };
+        } else {
+            desktopIndicator.value = { ...desktopIndicator.value, opacity: '0' };
         }
         const mActive = mobileNav.value?.querySelector<HTMLElement>('.mobile-link.active');
         if (mActive) {
@@ -147,6 +149,8 @@ const measureNav = () => {
                 width: `${mActive.offsetWidth}px`,
                 opacity: '1'
             };
+        } else {
+            mobileIndicator.value = { ...mobileIndicator.value, opacity: '0' };
         }
     });
 };
