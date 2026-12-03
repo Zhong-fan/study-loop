@@ -28,20 +28,37 @@ public class AdminInitializer implements ApplicationRunner {
     private final UserMapper userMapper;
     private final String adminUsername;
     private final String adminPassword;
+    private final String appEnv;
 
     public AdminInitializer(UserMapper userMapper,
                             @Value("${app.admin.username:admin}") String adminUsername,
-                            @Value("${app.admin.password:123456}") String adminPassword) {
+                            @Value("${app.admin.password:123456}") String adminPassword,
+                            @Value("${APP_ENV:dev}") String appEnv) {
         this.userMapper = userMapper;
         this.adminUsername = adminUsername;
         this.adminPassword = adminPassword;
+        this.appEnv = appEnv;
+    }
+
+    private void checkPasswordPolicy() {
+        if ("dev".equalsIgnoreCase(appEnv)) {
+            return;
+        }
+        if ("123456".equals(adminPassword)) {
+            throw new IllegalStateException("非 dev 环境禁止使用默认管理员密码 123456，请设置 ADMIN_PASSWORD");
+        }
     }
 
     @Override
     public void run(ApplicationArguments args) {
         QueryWrapper<User> wrapper = new QueryWrapper<>();
+        checkPasswordPolicy();
         wrapper.eq("username", adminUsername);
-        if (userMapper.selectOne(wrapper) != null) {
+        User existing = userMapper.selectOne(wrapper);
+        if (existing != null) {
+            if (!"dev".equalsIgnoreCase(appEnv) && BCrypt.checkpw("123456", existing.getPassword())) {
+                throw new IllegalStateException("非 dev 环境管理员仍使用默认密码 123456，请立即修改");
+            }
             return;
         }
 

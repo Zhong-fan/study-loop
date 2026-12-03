@@ -18,13 +18,13 @@ import java.util.List;
 @Mapper
 public interface StatsMapper {
 
-    @Select("SELECT COUNT(*) FROM question WHERE user_id = #{userId} AND deleted = 0")
+    @Select("SELECT COUNT(*) FROM question WHERE user_id = #{userId} AND deleted = 0 AND review_status = 'ACCEPTED'")
     long countQuestions(@Param("userId") Long userId);
 
-    @Select("SELECT COUNT(*) FROM attempt WHERE user_id = #{userId} AND answered_at >= CURDATE()")
+    @Select("SELECT COUNT(*) FROM attempt a JOIN question q ON q.id = a.question_id WHERE a.user_id = #{userId} AND q.review_status = 'ACCEPTED' AND a.answered_at >= CURDATE()")
     long countReviewedToday(@Param("userId") Long userId);
 
-    @Select("SELECT COUNT(*) FROM attempt WHERE user_id = #{userId}")
+    @Select("SELECT COUNT(*) FROM attempt a JOIN question q ON q.id = a.question_id WHERE a.user_id = #{userId} AND q.review_status = 'ACCEPTED'")
     long countAllReviews(@Param("userId") Long userId);
 
     /** 最近作答过的日期，倒序，最多取 400 天够用了 */
@@ -41,7 +41,7 @@ public interface StatsMapper {
             + "       COUNT(*) AS totalCount "
             + "FROM attempt a "
             + "JOIN question q ON q.id = a.question_id "
-            + "WHERE a.user_id = #{userId} AND q.chapter_id IS NOT NULL AND q.deleted = 0 "
+            + "WHERE a.user_id = #{userId} AND q.chapter_id IS NOT NULL AND q.deleted = 0 AND q.review_status = 'ACCEPTED' "
             + "GROUP BY q.chapter_id "
             + "ORDER BY wrongCount DESC "
             + "LIMIT 5")
@@ -50,10 +50,10 @@ public interface StatsMapper {
     /** 按天汇总作答量，fromDate 由 Java 算好再传进来 */
     @Select("SELECT DATE(answered_at) AS statDate, "
             + "       COUNT(*) AS reviewCount, "
-            + "       SUM(CASE WHEN score >= 1 THEN 1 ELSE 0 END) AS correctCount "
-            + "FROM attempt "
-            + "WHERE user_id = #{userId} AND answered_at >= #{fromDate} "
-            + "GROUP BY DATE(answered_at) "
+            + "       SUM(CASE WHEN a.score >= 1 THEN 1 ELSE 0 END) AS correctCount "
+            + "FROM attempt a JOIN question q ON q.id = a.question_id "
+            + "WHERE a.user_id = #{userId} AND q.review_status = 'ACCEPTED' AND a.answered_at >= #{fromDate} "
+            + "GROUP BY DATE(a.answered_at) "
             + "ORDER BY statDate")
     List<TrendPointVO> trend(@Param("userId") Long userId, @Param("fromDate") LocalDate fromDate);
 }

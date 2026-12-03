@@ -588,6 +588,7 @@ const parseOne = async (row: any) => {
 /** 知识点抽取：需要先选章节，抽完直接入库 */
 const extractingId = ref<number | null>(null);
 const extractPercent = ref(0);
+let extractToken = 0;
 const extractOne = async (row: any) => {
     const chapterId = row.chapterId || activeChapter.value?.id;
     if (!chapterId) {
@@ -596,11 +597,15 @@ const extractOne = async (row: any) => {
     }
     extractingId.value = row.id;
     extractPercent.value = 0;
+    const token = ++extractToken;
     try {
         const taskId = await extractKnowledgeAsync(current.value.id, chapterId, row.id);
         ElMessage.info('已开始抽取，长课件可以继续做别的事');
         for (let i = 0; i < 450; i++) {
             await new Promise((resolve) => setTimeout(resolve, 2000));
+            if (token !== extractToken) {
+                return;
+            }
             const task = await getKnowledgeTask(taskId);
             extractPercent.value = task.progress || 0;
             if (task.status === 'SUCCESS') {
@@ -616,6 +621,8 @@ const extractOne = async (row: any) => {
             }
         }
         throw new Error('抽取超时，请稍后在知识点列表确认结果');
+    } catch (error: any) {
+        ElMessage.error(error?.message || '抽取失败');
     } finally {
         extractingId.value = null;
         extractPercent.value = 0;

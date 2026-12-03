@@ -427,7 +427,7 @@ const generate = async () => {
         const dist = Object.entries(result.types || {})
             .map(([type, n]) => `${typeText(type)} ${n}`)
             .join(' / ');
-        ElMessage.success(`生成 ${result.questions} 道（${result.knowledge} 个知识点，失败 ${result.failed}）${dist ? ' · ' + dist : ''}`);
+        ElMessage.success(`生成 ${result.questions} 道待审核（${result.knowledge} 个知识点，失败 ${result.failed}）${dist ? ' · ' + dist : ''}`);
         await load();
     } finally {
         generating.value = false;

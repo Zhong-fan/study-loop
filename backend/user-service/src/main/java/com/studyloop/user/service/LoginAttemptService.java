@@ -12,18 +12,20 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 登录失败锁定。
  * <p>
- * 单实例内存实现：按用户名累计失败次数，5 次锁 5 分钟。多实例部署时换成 Redis。
+ * 按「用户名 + 来源 IP」计数，5 次锁 5 分钟；同一账号从其他 IP 仍可登录，
+ * 避免攻击者用错密码把管理员全局锁死。单实例内存实现，多实例需换 Redis。
  */
 @Service
 public class LoginAttemptService {
 
     private static final int MAX_FAILURES = 5;
     private static final Duration LOCK_TIME = Duration.ofMinutes(5);
+    private static final int MAX_ENTRIES = 10_000;
 
     private final Map<String, Attempt> attempts = new ConcurrentHashMap<>();
 
-    public void checkAllowed(String username) {
-        String key = key(username);
+    public void checkAllowed(String username, String clientIp) {
+        String key = key(username, clientIp);
         Attempt attempt = attempts.get(key);
         if (attempt == null) {
             return;
@@ -39,25 +41,39 @@ public class LoginAttemptService {
         }
     }
 
-    public void recordFailure(String username) {
-        String key = key(username);
+    public void recordFailure(String username, String clientIp) {
+        cleanupIfNeeded();
+        String key = key(username, clientIp);
         Attempt attempt = attempts.computeIfAbsent(key, k -> new Attempt());
         attempt.failures++;
+        attempt.lastFailure = Instant.now();
         if (attempt.failures >= MAX_FAILURES) {
             attempt.lockedUntil = Instant.now().plus(LOCK_TIME);
         }
     }
 
-    public void recordSuccess(String username) {
-        attempts.remove(key(username));
+    public void recordSuccess(String username, String clientIp) {
+        attempts.remove(key(username, clientIp));
     }
 
-    private String key(String username) {
-        return username == null ? "" : username.trim().toLowerCase();
+    private void cleanupIfNeeded() {
+        if (attempts.size() <= MAX_ENTRIES) {
+            return;
+        }
+        Instant cutoff = Instant.now().minus(LOCK_TIME.multipliedBy(2));
+        attempts.entrySet().removeIf(e -> e.getValue().lastFailure != null
+                && e.getValue().lastFailure.isBefore(cutoff));
+    }
+
+    private String key(String username, String clientIp) {
+        String user = username == null ? "" : username.trim().toLowerCase();
+        String ip = clientIp == null || clientIp.isBlank() ? "unknown" : clientIp;
+        return user + "|" + ip;
     }
 
     private static class Attempt {
         private int failures;
         private Instant lockedUntil;
+        private Instant lastFailure;
     }
 }

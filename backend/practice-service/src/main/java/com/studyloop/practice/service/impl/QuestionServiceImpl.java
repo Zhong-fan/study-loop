@@ -1,5 +1,6 @@
 package com.studyloop.practice.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.studyloop.common.context.UserContext;
@@ -56,6 +57,7 @@ public class QuestionServiceImpl implements QuestionService {
     public Long create(QuestionCreateRequest request) {
         Long userId = UserContext.requireUserId();
         validateForSave(request);
+        ensureStemUnique(userId, request.getCourseId(), request.getStem(), null);
 
         Question question = new Question();
         question.setUserId(userId);
@@ -96,6 +98,7 @@ public class QuestionServiceImpl implements QuestionService {
     public void update(Long id, QuestionUpdateRequest request) {
         Question question = findOwnedQuestion(id);
         validate(request.getType(), request.getOptions(), request.getAnswer());
+        ensureStemUnique(question.getUserId(), question.getCourseId(), request.getStem(), id);
 
         question.setChapterId(request.getChapterId());
         question.setType(request.getType());
@@ -163,7 +166,11 @@ public class QuestionServiceImpl implements QuestionService {
 
     @Override
     public QuestionVO get(Long id) {
-        return toVO(findOwnedQuestion(id));
+        Question question = findOwnedQuestion(id);
+        if (!UserContext.isAdmin() && !"ACCEPTED".equals(question.getReviewStatus())) {
+            throw new BizException(ErrorCode.NOT_FOUND, "题目不存在或未通过审核");
+        }
+        return toVO(question);
     }
 
     @Override
@@ -256,6 +263,29 @@ public class QuestionServiceImpl implements QuestionService {
             throw new BizException(ErrorCode.NOT_FOUND, "题目不存在");
         }
         return question;
+    }
+
+    private void ensureStemUnique(Long userId, Long courseId, String stem, Long excludeId) {
+        String key = normalizeStem(stem);
+        if (key.isEmpty()) {
+            return;
+        }
+        List<Question> existing = questionMapper.selectList(new LambdaQueryWrapper<Question>()
+                .eq(Question::getUserId, userId)
+                .eq(Question::getCourseId, courseId)
+                .eq(Question::getDeleted, 0));
+        for (Question q : existing) {
+            if (excludeId != null && excludeId.equals(q.getId())) {
+                continue;
+            }
+            if (key.equals(normalizeStem(q.getStem()))) {
+                throw new BizException(ErrorCode.PARAM_ERROR, "题库里已有相同或近似题干");
+            }
+        }
+    }
+
+    private String normalizeStem(String stem) {
+        return stem == null ? "" : stem.replaceAll("[\\p{P}\\s]", "").toLowerCase();
     }
 
     private QuestionVO toVO(Question question) {

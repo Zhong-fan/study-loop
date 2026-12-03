@@ -111,6 +111,7 @@ public class ReviewServiceImpl implements ReviewService {
         QueryWrapper<Question> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
         wrapper.eq("deleted", 0);
+        wrapper.eq("review_status", "ACCEPTED");
         if (linkedQuestionIds.isEmpty()) {
             wrapper.in("knowledge_id", knowledgeIds);
         } else {

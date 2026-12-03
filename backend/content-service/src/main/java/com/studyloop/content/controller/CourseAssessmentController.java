@@ -1,5 +1,6 @@
 package com.studyloop.content.controller;
 
+import com.studyloop.common.context.UserContext;
 import com.studyloop.common.result.Result;
 import com.studyloop.content.service.CourseAssessmentService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,6 +35,7 @@ public class CourseAssessmentController {
     @PostMapping("/{courseId}/assessment/extract")
     public Result<Map<String, Object>> extract(@PathVariable Long courseId,
                                                @RequestParam Long materialId) {
+        UserContext.requireAdmin();
         return Result.ok(assessmentService.extract(courseId, materialId));
     }
 }
