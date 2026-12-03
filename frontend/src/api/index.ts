@@ -84,8 +84,6 @@ export const rateQuestion = (questionId: number, rating: number, costMs: number)
 
 /** 统计 */
 export const getOverview = () => http.get('/review/stats/overview');
-export const getWeakChapters = () => http.get('/review/stats/weak-chapters');
-
 export const getTrend = (days = 30) => http.get('/review/stats/trend', { days });
 
 /** 自测组卷 */
@@ -111,8 +109,6 @@ export const deleteKnowledge = (id: number) => http.delete(`/knowledge/${id}`);
 
 /** 覆盖与调度 */
 export const getCoverage = (courseId: number) => http.get('/insight/coverage', { courseId });
-
-export const getDueMastery = () => http.get('/insight/due');
 
 export const getWeakKnowledge = () => http.get('/insight/weak');
 export const getTransfer = () => http.get('/insight/transfer');
@@ -152,7 +148,6 @@ export const saveAiConfig = (data: object) => http.put('/ai/admin/config', data)
 export const testAiConfig = (data: object) => http.post('/ai/admin/config/test', data);
 
 
-export const aiGrade = (data: object) => http.post('/ai/grade', data);
 export const aiGradeQuestion = (id: number, answer: string) =>
     http.post(`/review/questions/${id}/ai-grade`, { answer });
 
