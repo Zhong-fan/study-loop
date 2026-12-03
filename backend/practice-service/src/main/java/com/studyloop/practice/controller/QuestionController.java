@@ -153,6 +153,14 @@ public class QuestionController {
         return Result.ok();
     }
 
+    @Operation(summary = "审核题目（ACCEPTED / REJECTED / PENDING）")
+    @PutMapping("/{id}/review")
+    public Result<Void> review(@PathVariable Long id, @RequestParam String status) {
+        UserContext.requireAdmin();
+        questionService.review(id, status);
+        return Result.ok();
+    }
+
     @Operation(summary = "删除题目")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {

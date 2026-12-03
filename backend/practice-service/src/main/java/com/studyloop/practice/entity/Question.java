@@ -57,6 +57,9 @@ public class Question {
 
     private Integer difficulty;
 
+    /** PENDING 待审 / ACCEPTED 通过 / REJECTED 拒绝 */
+    private String reviewStatus;
+
     /** 0 待复习，1 已掌握 */
     private Integer status;
 

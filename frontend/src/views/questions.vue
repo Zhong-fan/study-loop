@@ -26,6 +26,7 @@
                             <th class="w-16 px-3 py-2.5 text-left font-medium">难度</th>
                             <th class="w-40 px-3 py-2.5 text-left font-medium">创建时间</th>
                             <th class="w-24 px-3 py-2.5 font-medium">认知</th>
+                            <th class="w-24 px-3 py-2.5 font-medium">审核</th>
                             <th class="w-40 px-3 py-2.5 text-right font-medium">操作</th>
                         </tr>
                     </thead>
@@ -37,6 +38,11 @@
                             </td>
                             <td class="px-3 py-3 text-xs text-ink-muted">
                                 <span class="rounded-full bg-surface-2 px-2 py-0.5">{{ bloomText(row.bloom) }}</span>
+                            </td>
+                            <td class="px-3 py-3">
+                                <span class="rounded-full px-2 py-0.5 text-xs" :class="row.reviewStatus === 'PENDING' ? 'bg-warn-soft text-warn' : row.reviewStatus === 'REJECTED' ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-ok'">
+                                    {{ reviewText(row.reviewStatus) }}
+                                </span>
                             </td>
                             <td class="px-3 py-3 text-xs text-ink-muted">
                                 <SourceTag :type="row.materialId ? 'PPT' : 'MANUAL'" />
@@ -52,12 +58,16 @@
                                 >
                                     AI 判分
                                 </button>
+                                <template v-if="row.reviewStatus === 'PENDING'">
+                                    <button type="button" class="mr-2 text-xs text-ok hover:underline" @click="review(row, 'ACCEPTED')">通过</button>
+                                    <button type="button" class="mr-2 text-xs text-danger hover:underline" @click="review(row, 'REJECTED')">拒绝</button>
+                                </template>
                                 <button type="button" class="mr-2 text-xs text-brand hover:underline" @click="openEdit(row)">编辑</button>
                                 <button type="button" class="text-xs text-danger hover:underline" @click="remove(row)">删除</button>
                             </td>
                         </tr>
                         <tr v-if="!rows.length" key="empty">
-                            <td colspan="7" class="px-4 py-12 text-center text-sm text-ink-muted">
+                            <td colspan="8" class="px-4 py-12 text-center text-sm text-ink-muted">
                                 <p>题库还是空的</p>
                                 <div class="mt-3 flex justify-center gap-2">
                                     <button type="button" class="rounded-md bg-brand px-3 py-1.5 text-xs text-white" @click="openCreate">新建题目</button>
@@ -268,7 +278,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { downloadFile } from '@/utils/request';
-import { aiGradeQuestion, createQuestion, deleteQuestion, downloadQuestionTemplate, exportQuestions, getChapters, getCourses, getKnowledgeByChapter, getQuestion, getQuestions, generateQuestions, importQuestions, updateQuestion } from '@/api';
+import { aiGradeQuestion, createQuestion, deleteQuestion, downloadQuestionTemplate, exportQuestions, getChapters, getCourses, getKnowledgeByChapter, getQuestion, getQuestions, generateQuestions, importQuestions, reviewQuestion, updateQuestion } from '@/api';
 
 const route = useRoute();
 const router = useRouter();
@@ -372,6 +382,12 @@ const typeMap: Record<string, string> = {
 };
 const typeText = (t: string) => typeMap[t] || t;
 const bloomText = (b: string) => ({ REMEMBER: '识记', UNDERSTAND: '理解', APPLY: '应用', ANALYZE: '分析' } as any)[b] || '—';
+const reviewText = (s: string) => ({ PENDING: '待审', ACCEPTED: '通过', REJECTED: '拒绝' } as any)[s] || '通过';
+const review = async (row: any, status: 'ACCEPTED' | 'REJECTED') => {
+    await reviewQuestion(row.id, status);
+    ElMessage.success(status === 'ACCEPTED' ? '已通过' : '已拒绝');
+    await load();
+};
 
 const answerPlaceholder = computed(() => {
     if (form.type === 'SINGLE') return '例如：A';

@@ -19,6 +19,8 @@ public interface QuestionService {
 
     void delete(Long id);
 
+    void review(Long id, String status);
+
     QuestionVO get(Long id);
 
     PageResult<QuestionVO> page(long page, long size, Long courseId, String type, Integer status);

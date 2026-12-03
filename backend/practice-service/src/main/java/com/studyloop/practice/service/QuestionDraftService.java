@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 
 /**
@@ -46,6 +48,15 @@ public class QuestionDraftService {
             throw new BizException(ErrorCode.PARAM_ERROR, "没有要保存的题目");
         }
 
+        List<Question> existing = questionMapper.selectList(new LambdaQueryWrapper<Question>()
+                .eq(Question::getUserId, userId)
+                .eq(Question::getCourseId, courseId)
+                .eq(Question::getDeleted, 0));
+        Set<String> stemKeys = new HashSet<>();
+        for (Question q : existing) {
+            stemKeys.add(normalizeStem(q.getStem()));
+        }
+
         List<Long> ids = new ArrayList<>();
         for (int i = 0; i < drafts.size(); i++) {
             QuestionDraftRequest draft = drafts.get(i);
@@ -57,12 +68,7 @@ public class QuestionDraftService {
             if (stem.isEmpty()) {
                 throw new BizException(ErrorCode.PARAM_ERROR, "第 " + (i + 1) + " 题题干为空");
             }
-            Long duplicated = questionMapper.selectCount(new LambdaQueryWrapper<Question>()
-                    .eq(Question::getUserId, userId)
-                    .eq(Question::getCourseId, courseId)
-                    .eq(Question::getStem, stem)
-                    .eq(Question::getDeleted, 0));
-            if (duplicated != null && duplicated > 0) {
+            if (!stemKeys.add(normalizeStem(stem))) {
                 throw new BizException(ErrorCode.PARAM_ERROR,
                         "第 " + (i + 1) + " 题与题库已有题目重复：" + stem.substring(0, Math.min(24, stem.length())));
             }
@@ -93,6 +99,7 @@ public class QuestionDraftService {
         question.setKnowledgeId(primaryKnowledgeId(draft));
         question.setType(draft.getType());
         question.setBloom(draft.getBloom());
+        question.setReviewStatus("PENDING");
         question.setStem(draft.getStem());
         question.setOptions(toJson(draft.getOptions()));
         question.setAnswer(toJson(draft.getAnswer()));
@@ -110,6 +117,11 @@ public class QuestionDraftService {
             question.setQuote(evidence.getQuote());
         }
         return question;
+    }
+
+    /** 忽略标点、空白和大小写，拦掉换标点/换空格的近似重复 */
+    private String normalizeStem(String stem) {
+        return stem == null ? "" : stem.replaceAll("[\\p{P}\\s]", "").toLowerCase();
     }
 
     private Long primaryKnowledgeId(QuestionDraftRequest draft) {
