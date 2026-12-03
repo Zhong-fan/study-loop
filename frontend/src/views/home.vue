@@ -1,5 +1,9 @@
 <template>
     <div class="app-ui flex h-screen overflow-hidden bg-canvas font-sans text-ink">
+        <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow">
+            跳到主要内容
+        </a>
+
         <!-- 桌面侧栏 -->
         <aside class="hidden w-[200px] shrink-0 flex-col border-r border-line bg-surface-2 md:flex">
             <div class="flex items-center gap-2.5 px-4 pb-3 pt-5">
@@ -12,13 +16,13 @@
                 </div>
             </div>
 
-            <nav ref="desktopNav" class="relative flex flex-col gap-1 px-3 py-2">
+            <nav ref="desktopNav" aria-label="主导航" class="relative flex flex-col gap-1 px-3 py-2">
                 <span class="nav-indicator" :style="desktopIndicator"></span>
                 <RouterLink
                     v-for="item in NAV_ITEMS"
                     :key="item.to"
                     :to="item.to"
-                    class="nav-link relative z-10 flex items-center gap-2.5 rounded-md px-3 py-2 no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus"
+                    class="nav-link relative z-10 flex items-center gap-2.5 rounded-md px-3 py-2 no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus" :aria-current="isActive(item.to) ? 'page' : undefined"
                     :class="isActive(item.to) ? 'active font-medium text-ink-blue' : 'text-ink hover:bg-surface'"
                 >
                     <component
@@ -43,6 +47,7 @@
                         type="button"
                         class="rounded-sm p-1 text-ink-muted outline-none hover:text-danger focus-visible:ring-2 focus-visible:ring-focus"
                         title="退出登录"
+                        aria-label="退出登录"
                         @click="logout"
                     >
                         <LogOutIcon class="size-4" />
@@ -56,7 +61,7 @@
             <header class="flex h-14 shrink-0 items-center justify-between border-b border-line bg-surface px-4 md:px-5">
                 <div class="flex items-center gap-2.5">
                     <span class="text-base font-semibold tracking-tight text-brand md:hidden">CMMR</span>
-                    <span class="hidden text-sm font-medium text-ink md:block">{{ pageTitle }}</span>
+                    <h1 class="hidden text-sm font-medium text-ink md:block">{{ pageTitle }}</h1>
                 </div>
                 <div class="flex items-center gap-2">
                     <RouterLink
@@ -71,19 +76,19 @@
                 </div>
             </header>
 
-            <main class="min-h-0 flex-1 overflow-y-auto p-4 pb-24 md:p-5 md:pb-5">
+            <main id="main-content" tabindex="-1" class="min-h-0 flex-1 overflow-y-auto p-4 pb-24 outline-none md:p-5 md:pb-5">
                 <router-view />
             </main>
         </div>
 
         <!-- 移动端底部导航 -->
-        <nav ref="mobileNav" class="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface/95 backdrop-blur md:hidden">
+        <nav ref="mobileNav" aria-label="底部导航" class="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface/95 backdrop-blur md:hidden">
             <span class="mobile-indicator" :style="mobileIndicator"></span>
             <RouterLink
                 v-for="item in NAV_ITEMS"
                 :key="item.to"
                 :to="item.to"
-                class="mobile-link relative z-10 flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] no-underline"
+                class="mobile-link relative z-10 flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] no-underline" :aria-current="isActive(item.to) ? 'page' : undefined"
                 :class="isActive(item.to) ? 'active text-ink-blue' : 'text-ink-muted'"
             >
                 <component :is="item.icon" class="size-[18px]" />
