@@ -171,7 +171,7 @@ async function main() {
         await page.locator('.row').filter({ has: page.getByText('用户管理', { exact: true }) }).first().click();
         await page.waitForURL('**/#/admin');
         await expectVisible(page.getByText('AI 配置'));
-        await expectVisible(page.locator('.el-card__header', { hasText: '用户管理' }));
+        await expectVisible(page.getByRole('heading', { name: '用户管理' }));
     });
 
     await step('浏览器无脚本异常', async () => {
