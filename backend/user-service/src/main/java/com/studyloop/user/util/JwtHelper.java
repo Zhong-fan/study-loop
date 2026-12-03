@@ -13,19 +13,17 @@ import cn.hutool.jwt.JWT;
 public class JwtHelper {
 
     /**
-     * 签名密钥。默认值和网关保持一致，生产环境通过 JWT_SECRET 覆盖，
-     * 两个服务必须用同一个值，否则网关验签必然失败。
+     * 签名密钥。两个服务必须用同一个 JWT_SECRET，否则网关验签必然失败；
+     * 未配置或长度不足时直接拒绝启动，不再回退仓库默认值。
      */
-    private static final String DEFAULT_SECRET = "study-loop-secret-2026-change-me";
+    private static final String SECRET_TEXT = requireSecret();
 
-    private static final String SECRET_TEXT = System.getenv().getOrDefault(
-            "JWT_SECRET", DEFAULT_SECRET);
-
-    static {
-        if (System.getenv("JWT_SECRET") == null) {
-            org.slf4j.LoggerFactory.getLogger(JwtHelper.class)
-                    .warn("JWT_SECRET 未设置，正在使用仓库里的默认密钥；部署前必须覆盖");
+    private static String requireSecret() {
+        String secret = System.getenv("JWT_SECRET");
+        if (secret == null || secret.isBlank() || secret.length() < 32) {
+            throw new IllegalStateException("JWT_SECRET 未配置或长度不足 32，拒绝启动；请在 .env 或环境变量中设置");
         }
+        return secret;
     }
 
     private static final byte[] SECRET = SECRET_TEXT.getBytes(java.nio.charset.StandardCharsets.UTF_8);

@@ -29,19 +29,14 @@ import java.util.List;
 public class AuthFilter implements GlobalFilter, Ordered {
 
     /** 必须和 user-service 的 JwtHelper 用同一个 JWT_SECRET，否则验签失败 */
-    private static final String DEFAULT_SECRET = "study-loop-secret-2026-change-me";
+    private static final byte[] SECRET = requireSecret().getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
-    private static final byte[] SECRET = System.getenv()
-            .getOrDefault("JWT_SECRET", DEFAULT_SECRET)
-            .getBytes(java.nio.charset.StandardCharsets.UTF_8);
-
-    private static final org.slf4j.Logger LOG =
-            org.slf4j.LoggerFactory.getLogger(AuthFilter.class);
-
-    static {
-        if (System.getenv("JWT_SECRET") == null) {
-            LOG.warn("JWT_SECRET 未设置，正在使用仓库里的默认密钥；部署前必须覆盖");
+    private static String requireSecret() {
+        String secret = System.getenv("JWT_SECRET");
+        if (secret == null || secret.isBlank() || secret.length() < 32) {
+            throw new IllegalStateException("JWT_SECRET 未配置或长度不足 32，拒绝启动；请在 .env 或环境变量中设置");
         }
+        return secret;
     }
 
     /** 登录和注册不需要 token */
