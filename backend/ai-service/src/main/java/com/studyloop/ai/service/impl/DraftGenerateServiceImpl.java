@@ -249,6 +249,7 @@ public class DraftGenerateServiceImpl implements DraftGenerateService {
         return """
                 请基于下面的知识点出 %d 道题，题型为 %s。
                 题型要求：%s
+                目标认知层级：%s；同一批题尽量不要集中在同一层。
                 每道题输出一个对象，全部放在一个 JSON 数组里，结构：
                 {
                   "type": "%s",
@@ -275,7 +276,10 @@ public class DraftGenerateServiceImpl implements DraftGenerateService {
                 可用知识点：
                 %s
                 %s
-                """.formatted(request.getCount(), request.getType(), typeRule, request.getType(), kps, evidence);
+                """.formatted(request.getCount(), request.getType(), typeRule,
+                        request.getBloomTarget() == null || request.getBloomTarget().isBlank()
+                                ? "REMEMBER,UNDERSTAND,APPLY" : request.getBloomTarget(),
+                        request.getType(), kps, evidence);
     }
 
     private String retryHint(List<String> errors) {

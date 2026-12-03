@@ -22,6 +22,7 @@ public class QuestionVO {
     private Integer pageNo;
     private String quote;
     private String type;
+    private String bloom;
     private String stem;
     private List<String> options;
     private List<String> answer;

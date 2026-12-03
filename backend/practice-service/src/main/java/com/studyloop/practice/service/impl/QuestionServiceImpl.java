@@ -66,6 +66,7 @@ public class QuestionServiceImpl implements QuestionService {
         question.setPageNo(request.getPageNo());
         question.setQuote(request.getQuote());
         question.setType(request.getType());
+        question.setBloom("UNDERSTAND");
         question.setStem(request.getStem().trim());
         question.setOptions(JsonConverter.toJson(request.getOptions()));
         question.setAnswer(JsonConverter.toJson(request.getAnswer()));
@@ -254,6 +255,7 @@ public class QuestionServiceImpl implements QuestionService {
         vo.setPageNo(question.getPageNo());
         vo.setQuote(question.getQuote());
         vo.setType(question.getType());
+        vo.setBloom(question.getBloom());
         vo.setStem(question.getStem());
         vo.setOptions(JsonConverter.toList(question.getOptions()));
         vo.setAnswer(JsonConverter.toList(question.getAnswer()));

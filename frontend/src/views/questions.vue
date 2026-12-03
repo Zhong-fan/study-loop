@@ -25,6 +25,7 @@
                             <th class="w-28 px-3 py-2.5 text-left font-medium">来源</th>
                             <th class="w-16 px-3 py-2.5 text-left font-medium">难度</th>
                             <th class="w-40 px-3 py-2.5 text-left font-medium">创建时间</th>
+                            <th class="w-24 px-3 py-2.5 font-medium">认知</th>
                             <th class="w-40 px-3 py-2.5 text-right font-medium">操作</th>
                         </tr>
                     </thead>
@@ -33,6 +34,9 @@
                             <td class="max-w-[360px] truncate px-4 py-3 text-ink">{{ row.stem }}</td>
                             <td class="px-3 py-3">
                                 <span class="rounded-full bg-brand-soft px-2 py-0.5 text-xs text-ink-blue">{{ typeText(row.type) }}</span>
+                            </td>
+                            <td class="px-3 py-3 text-xs text-ink-muted">
+                                <span class="rounded-full bg-surface-2 px-2 py-0.5">{{ bloomText(row.bloom) }}</span>
                             </td>
                             <td class="px-3 py-3 text-xs text-ink-muted">
                                 <SourceTag :type="row.materialId ? 'PPT' : 'MANUAL'" />
@@ -53,7 +57,7 @@
                             </td>
                         </tr>
                         <tr v-if="!rows.length" key="empty">
-                            <td colspan="6" class="px-4 py-12 text-center text-sm text-ink-muted">
+                            <td colspan="7" class="px-4 py-12 text-center text-sm text-ink-muted">
                                 <p>题库还是空的</p>
                                 <div class="mt-3 flex justify-center gap-2">
                                     <button type="button" class="rounded-md bg-brand px-3 py-1.5 text-xs text-white" @click="openCreate">新建题目</button>
@@ -367,6 +371,7 @@ const typeMap: Record<string, string> = {
     IMAGE: '图片'
 };
 const typeText = (t: string) => typeMap[t] || t;
+const bloomText = (b: string) => ({ REMEMBER: '识记', UNDERSTAND: '理解', APPLY: '应用', ANALYZE: '分析' } as any)[b] || '—';
 
 const answerPlaceholder = computed(() => {
     if (form.type === 'SINGLE') return '例如：A';
