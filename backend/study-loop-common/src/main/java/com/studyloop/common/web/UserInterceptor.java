@@ -17,7 +17,7 @@ public class UserInterceptor implements HandlerInterceptor {
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         String userId = request.getHeader("X-User-Id");
         if (userId != null && !userId.isBlank()) {
-            UserContext.set(Long.valueOf(userId));
+            UserContext.set(Long.valueOf(userId), request.getHeader("X-User-Role"));
         }
         return true;
     }

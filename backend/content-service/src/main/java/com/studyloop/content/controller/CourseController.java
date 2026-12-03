@@ -1,6 +1,7 @@
 package com.studyloop.content.controller;
 
 import com.studyloop.common.result.PageResult;
+import com.studyloop.common.context.UserContext;
 import com.studyloop.common.result.Result;
 import com.studyloop.content.dto.CourseCreateRequest;
 import com.studyloop.content.dto.CourseUpdateRequest;
@@ -54,12 +55,14 @@ public class CourseController {
     @Operation(summary = "新建课程")
     @PostMapping
     public Result<Long> create(@RequestBody @Valid CourseCreateRequest request) {
+        UserContext.requireAdmin();
         return Result.ok(courseService.create(request));
     }
 
     @Operation(summary = "修改课程")
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable Long id, @RequestBody @Valid CourseUpdateRequest request) {
+        UserContext.requireAdmin();
         courseService.update(id, request);
         return Result.ok();
     }
@@ -67,6 +70,7 @@ public class CourseController {
     @Operation(summary = "删除课程")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
+        UserContext.requireAdmin();
         courseService.delete(id);
         return Result.ok();
     }
