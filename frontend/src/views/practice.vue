@@ -89,6 +89,7 @@
                     type="button"
                     class="flex w-full items-start gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors disabled:cursor-default"
                     :class="optionTone(option.value)"
+                    :aria-pressed="selectedValues.includes(option.value)"
                     :disabled="!!result"
                     @click="select(option.value)"
                 >
@@ -136,7 +137,7 @@
                     </button>
                 </div>
 
-                <div v-if="gradeResult" class="mt-4 rounded-lg border border-line bg-surface-2 p-4">
+                <div v-if="gradeResult" role="status" aria-live="polite" class="mt-4 rounded-lg border border-line bg-surface-2 p-4">
                     <div class="flex items-baseline gap-3">
                         <b class="text-lg text-ink-strong">{{ Math.round((gradeResult.score || 0) * 100) }} 分</b>
                         <span class="text-xs text-ink-muted">{{ gradeResult.comment }}</span>
@@ -188,6 +189,8 @@
 
             <div
                 v-if="result"
+                role="status"
+                aria-live="polite"
                 class="mt-5 rounded-lg border p-4"
                 :class="result.score >= 1 ? 'border-ok bg-ok-soft' : result.score > 0 ? 'border-warn bg-warn-soft' : 'border-danger bg-danger-soft'"
             >
