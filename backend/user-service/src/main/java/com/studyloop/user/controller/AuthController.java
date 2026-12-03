@@ -7,6 +7,7 @@ import com.studyloop.user.vo.LoginVO;
 import com.studyloop.common.result.Result;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,7 +38,11 @@ public class AuthController {
 
     @Operation(summary = "登录")
     @PostMapping("/login")
-    public Result<LoginVO> login(@RequestBody @Valid LoginRequest request) {
-        return Result.ok(authService.login(request));
+    public Result<LoginVO> login(@RequestBody @Valid LoginRequest request, HttpServletRequest http) {
+        String forwarded = http.getHeader("X-Forwarded-For");
+        String clientIp = forwarded == null || forwarded.isBlank()
+                ? http.getRemoteAddr()
+                : forwarded.split(",")[0].trim();
+        return Result.ok(authService.login(request, clientIp));
     }
 }

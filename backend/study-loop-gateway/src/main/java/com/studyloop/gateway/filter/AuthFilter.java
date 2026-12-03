@@ -62,12 +62,23 @@ public class AuthFilter implements GlobalFilter, Ordered {
             return reject(exchange);
         }
 
+        if (requiresAdmin(path) && !"ADMIN".equalsIgnoreCase(claims.role())) {
+            return forbidden(exchange);
+        }
+
         // 先移除客户端伪造的头，再写入网关注入的可信值
+        String clientIp = exchange.getRequest().getRemoteAddress() == null
+                ? "unknown"
+                : exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
         ServerHttpRequest newRequest = exchange.getRequest()
                 .mutate()
-                .headers(headers -> headers.remove("X-User-Role"))
+                .headers(headers -> {
+                    headers.remove("X-User-Role");
+                    headers.remove("X-Forwarded-For");
+                })
                 .header("X-User-Id", String.valueOf(claims.userId()))
                 .header("X-User-Role", claims.role())
+                .header("X-Forwarded-For", clientIp)
                 .build();
 
         return chain.filter(exchange.mutate().request(newRequest).build());
@@ -99,6 +110,25 @@ public class AuthFilter implements GlobalFilter, Ordered {
             // token 格式不对、被改过、过期，都在这里兜住
             return null;
         }
+    }
+
+    /** 这些外部 AI/考核方案入口会消耗额度或改课程配置，只允许管理员 */
+    private boolean requiresAdmin(String path) {
+        return path.startsWith("/api/ai/admin/")
+                || path.equals("/api/ai/generate-drafts")
+                || path.startsWith("/api/ai/extract-")
+                || path.equals("/api/ai/parse-page")
+                || path.endsWith("/assessment/extract");
+    }
+
+    private Mono<Void> forbidden(ServerWebExchange exchange) {
+        ServerHttpResponse response = exchange.getResponse();
+        response.setStatusCode(HttpStatus.FORBIDDEN);
+        response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        String body = "{\"code\":2002,\"message\":\"只有管理员可以执行这个操作\",\"data\":null}";
+        DataBuffer buffer = response.bufferFactory()
+                .wrap(body.getBytes(StandardCharsets.UTF_8));
+        return response.writeWith(Mono.just(buffer));
     }
 
     private Mono<Void> reject(ServerWebExchange exchange) {

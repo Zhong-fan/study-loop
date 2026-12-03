@@ -12,6 +12,8 @@ import com.studyloop.user.util.JwtHelper;
 import com.studyloop.user.vo.LoginVO;
 import com.studyloop.common.exception.BizException;
 import com.studyloop.common.result.ErrorCode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -25,6 +27,10 @@ import java.util.Set;
  */
 @Service
 public class AuthServiceImpl implements AuthService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(AuthServiceImpl.class);
+    /** 用户不存在时也跑一次 BCrypt，避免用响应时间枚举用户名 */
+    private static final String DUMMY_HASH = BCrypt.hashpw("dummy-password-not-used");
 
     private static final Set<String> WEAK_PASSWORDS = Set.of(
             "12345678", "123456789", "password", "password1", "qwerty123",
@@ -70,19 +76,26 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public LoginVO login(LoginRequest request) {
+        return login(request, "unknown");
+    }
+
+    @Override
+    public LoginVO login(LoginRequest request, String clientIp) {
         String attemptKey = request.getUsername().trim();
-        loginAttempts.checkAllowed(attemptKey);
+        loginAttempts.checkAllowed(attemptKey, clientIp);
         QueryWrapper<User> wrapper = new QueryWrapper<>();
         wrapper.eq("username", request.getUsername().trim());
         User user = userMapper.selectOne(wrapper);
 
         // 用户不存在和密码错误返回同一句提示，避免别人拿接口试出哪些用户名存在
-        if (user == null || user.getDeleted() == 1
-                || !BCrypt.checkpw(request.getPassword(), user.getPassword())) {
-            loginAttempts.recordFailure(attemptKey);
+        boolean passwordOk = BCrypt.checkpw(request.getPassword(),
+                user == null ? DUMMY_HASH : user.getPassword());
+        if (user == null || user.getDeleted() == 1 || !passwordOk) {
+            loginAttempts.recordFailure(attemptKey, clientIp);
+            LOG.warn("登录失败 username={} ip={}", attemptKey, clientIp);
             throw new BizException(ErrorCode.BUSINESS_ERROR, "用户名或密码错误");
         }
-        loginAttempts.recordSuccess(attemptKey);
+        loginAttempts.recordSuccess(attemptKey, clientIp);
 
         LoginVO vo = new LoginVO();
         String role = user.getRole() == null ? "STUDENT" : user.getRole();

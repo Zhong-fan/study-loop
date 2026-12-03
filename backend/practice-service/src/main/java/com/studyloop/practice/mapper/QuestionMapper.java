@@ -27,7 +27,7 @@ public interface QuestionMapper extends BaseMapper<Question> {
                 FROM attempt
                 WHERE user_id = #{userId}
             ) a ON a.question_id = q.id AND a.rn = 1
-            WHERE q.user_id = #{userId} AND q.deleted = 0 AND a.score &lt; 1
+            WHERE q.user_id = #{userId} AND q.deleted = 0 AND q.review_status = 'ACCEPTED' AND a.score &lt; 1
             <if test="courseId != null">AND q.course_id = #{courseId}</if>
             ORDER BY q.updated_at DESC
             LIMIT 200

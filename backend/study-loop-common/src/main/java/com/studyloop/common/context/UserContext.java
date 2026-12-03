@@ -41,6 +41,14 @@ public class UserContext {
         return userId;
     }
 
+    public static String getRole() {
+        return ROLE.get();
+    }
+
+    public static boolean isAdmin() {
+        return "ADMIN".equalsIgnoreCase(ROLE.get());
+    }
+
     /** 管理员写接口用；学生访问返回 2002 */
     public static void requireAdmin() {
         requireUserId();

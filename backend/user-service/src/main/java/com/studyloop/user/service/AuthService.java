@@ -12,4 +12,7 @@ public interface AuthService {
     Long register(RegisterRequest request);
 
     LoginVO login(LoginRequest request);
+
+    /** 带来源 IP 的登录，用于按账号+IP 锁定 */
+    LoginVO login(LoginRequest request, String clientIp);
 }

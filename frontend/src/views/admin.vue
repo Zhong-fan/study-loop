@@ -47,7 +47,7 @@
             </header>
 
             <div v-if="!isAdmin" class="m-4 rounded-lg border border-warn bg-warn-soft p-4 text-sm text-warn">
-                当前账号不是管理员，看不到用户列表。注册时把用户名设成 admin 就会获得管理员角色。
+                当前账号不是管理员，看不到用户列表。管理员由服务启动配置创建。
             </div>
 
             <div v-else class="overflow-x-auto">

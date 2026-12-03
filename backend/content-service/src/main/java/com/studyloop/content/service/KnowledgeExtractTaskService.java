@@ -8,13 +8,19 @@ import com.studyloop.content.entity.Task;
 import com.studyloop.content.mapper.TaskMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * 知识点抽取异步任务：接口只负责建任务并立即返回，浏览器轮询状态。
@@ -28,11 +34,15 @@ public class KnowledgeExtractTaskService {
     private final TaskMapper taskMapper;
     private final KnowledgeExtractService extractService;
     private final ObjectMapper objectMapper;
-    private final ExecutorService executor = Executors.newFixedThreadPool(2, runnable -> {
-        Thread thread = new Thread(runnable, "knowledge-extract-task");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private final ExecutorService executor = new ThreadPoolExecutor(
+            2, 2, 0L, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(100),
+            runnable -> {
+                Thread thread = new Thread(runnable, "knowledge-extract-task");
+                thread.setDaemon(true);
+                return thread;
+            },
+            new ThreadPoolExecutor.AbortPolicy());
 
     public KnowledgeExtractTaskService(TaskMapper taskMapper, KnowledgeExtractService extractService,
                                        ObjectMapper objectMapper) {
@@ -41,7 +51,44 @@ public class KnowledgeExtractTaskService {
         this.objectMapper = objectMapper;
     }
 
+    /** 进程重启后，内存里的任务不会恢复；把残留状态改成失败，前端能立即看到 */
+    @PostConstruct
+    public void recoverStaleTasks() {
+        Task probe = new Task();
+        probe.setStatus("FAILED");
+        probe.setProgress(100);
+        probe.setErrorMsg("服务重启，任务已中断，请重新发起");
+        probe.setUpdatedAt(LocalDateTime.now());
+        int recovered = taskMapper.update(probe, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Task>()
+                .eq(Task::getType, "KNOWLEDGE_EXTRACT")
+                .in(Task::getStatus, "PENDING", "RUNNING"));
+        if (recovered > 0) {
+            LOG.warn("恢复中断的知识点抽取任务 {} 条", recovered);
+        }
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        executor.shutdownNow();
+        try {
+            executor.awaitTermination(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     public Long start(Long userId, Long courseId, Long chapterId, Long materialId) {
+        // 同一份资料已有在跑的任务就复用，避免重复点击重复消耗 AI
+        Task active = taskMapper.selectOne(new LambdaQueryWrapper<Task>()
+                .eq(Task::getUserId, userId)
+                .eq(Task::getMaterialId, materialId)
+                .eq(Task::getType, "KNOWLEDGE_EXTRACT")
+                .in(Task::getStatus, "PENDING", "RUNNING")
+                .last("LIMIT 1"));
+        if (active != null) {
+            return active.getId();
+        }
+
         Task task = new Task();
         task.setUserId(userId);
         task.setMaterialId(materialId);
@@ -53,7 +100,16 @@ public class KnowledgeExtractTaskService {
         task.setUpdatedAt(LocalDateTime.now());
         taskMapper.insert(task);
 
-        executor.submit(() -> run(task.getId(), userId, courseId, chapterId, materialId));
+        try {
+            executor.submit(() -> run(task.getId(), userId, courseId, chapterId, materialId));
+        } catch (RejectedExecutionException e) {
+            task.setStatus("FAILED");
+            task.setProgress(100);
+            task.setErrorMsg("抽取队列已满，请稍后重试");
+            task.setUpdatedAt(LocalDateTime.now());
+            taskMapper.updateById(task);
+            throw new BizException(ErrorCode.SYSTEM_ERROR, "抽取队列已满，请稍后重试");
+        }
         return task.getId();
     }
 
