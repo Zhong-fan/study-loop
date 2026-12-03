@@ -1,103 +1,94 @@
 <template>
-    <div class="page sl-page">
-        <el-card v-if="isAdmin" class="block">
-            <template #header>
-                <div class="card-header">
-                    <span>AI 配置</span>
-                    <span class="hint">来源：{{ ai.source || '—' }}</span>
-                </div>
-            </template>
+    <div class="space-y-4">
+        <section v-if="isAdmin" class="rounded-xl border border-line bg-surface">
+            <header class="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-4 py-3">
+                <h1 class="text-sm font-medium text-ink">AI 配置</h1>
+                <span class="text-xs text-ink-muted">来源：{{ ai.source || '—' }}</span>
+            </header>
 
-            <el-form label-width="100px" style="max-width: 620px">
-                <el-form-item label="启用 AI">
+            <div class="space-y-4 p-4">
+                <div class="grid gap-2 sm:grid-cols-[100px_1fr] sm:items-center">
+                    <label class="text-xs text-ink-muted">启用 AI</label>
                     <el-switch v-model="ai.enabled" />
-                </el-form-item>
-                <el-form-item label="Base URL">
+                </div>
+                <div class="grid gap-2 sm:grid-cols-[100px_1fr] sm:items-center">
+                    <label class="text-xs text-ink-muted">Base URL</label>
                     <el-input v-model="ai.baseUrl" placeholder="https://api.deepseek.com/v1" />
-                </el-form-item>
-                <el-form-item label="模型">
-                    <el-select
-                        v-model="ai.model"
-                        filterable
-                        allow-create
-                        default-first-option
-                        placeholder="选择或输入模型名"
-                        style="width: 100%"
-                    >
+                </div>
+                <div class="grid gap-2 sm:grid-cols-[100px_1fr] sm:items-center">
+                    <label class="text-xs text-ink-muted">模型</label>
+                    <el-select v-model="ai.model" filterable allow-create default-first-option placeholder="选择或输入模型名" class="w-full">
                         <el-option v-for="m in modelOptions" :key="m" :label="m" :value="m" />
                     </el-select>
-                </el-form-item>
-                <el-form-item label="API Key">
-                    <el-input
-                        v-model="ai.apiKey"
-                        type="password"
-                        show-password
-                        :placeholder="ai.keySet ? '已设置，留空表示不修改' : '尚未设置'"
-                    />
-                </el-form-item>
-                <el-form-item>
-                    <el-button :loading="aiTesting" @click="testAi">测试连接</el-button>
-                    <el-button type="primary" :loading="aiSaving" @click="saveAi">保存</el-button>
-                    <span v-if="aiTest" class="test-result" :class="aiTest.ok ? 'ok' : 'bad'">
+                </div>
+                <div class="grid gap-2 sm:grid-cols-[100px_1fr] sm:items-center">
+                    <label class="text-xs text-ink-muted">API Key</label>
+                    <el-input v-model="ai.apiKey" type="password" show-password :placeholder="ai.keySet ? '已设置，留空表示不修改' : '尚未设置'" />
+                </div>
+                <div class="flex flex-wrap items-center gap-3 sm:pl-[112px]">
+                    <button type="button" class="rounded-md border border-line px-3 py-1.5 text-xs text-ink hover:bg-surface-2 disabled:opacity-40" :disabled="aiTesting" @click="testAi">
+                        {{ aiTesting ? '测试中…' : '测试连接' }}
+                    </button>
+                    <button type="button" class="rounded-md bg-brand px-3 py-1.5 text-xs text-white disabled:opacity-40" :disabled="aiSaving" @click="saveAi">
+                        {{ aiSaving ? '保存中…' : '保存' }}
+                    </button>
+                    <span v-if="aiTest" class="text-xs" :class="aiTest.ok ? 'text-ok' : 'text-danger'">
                         {{ aiTest.ok ? `连接正常，耗时 ${aiTest.latencyMs}ms（${aiTest.model}）` : `失败：${aiTest.message}` }}
                     </span>
-                </el-form-item>
-                <el-form-item v-if="ai.updatedAt">
-                    <span class="hint">最后修改：{{ ai.updatedAt }}（用户 {{ ai.updatedBy }}）</span>
-                </el-form-item>
-            </el-form>
-        </el-card>
-
-        <el-card>
-            <template #header>
-                <div class="card-header">
-                    <span>用户管理</span>
-                    <el-button size="small" @click="load">刷新</el-button>
                 </div>
-            </template>
+                <p v-if="ai.updatedAt" class="text-xs text-ink-muted sm:pl-[112px]">最后修改：{{ ai.updatedAt }}（用户 {{ ai.updatedBy }}）</p>
+            </div>
+        </section>
 
-            <el-alert
-                v-if="!isAdmin"
-                type="warning"
-                :closable="false"
-                title="当前账号不是管理员，看不到用户列表"
-                description="注册时把用户名设成 admin（可在 user-service 的 app.admin.username 里改）就会获得管理员角色。"
-            />
+        <section class="rounded-xl border border-line bg-surface">
+            <header class="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-4 py-3">
+                <h1 class="text-sm font-medium text-ink">用户管理</h1>
+                <button type="button" class="rounded-md border border-line px-3 py-1.5 text-xs text-ink hover:bg-surface-2" @click="load">刷新</button>
+            </header>
 
-            <el-table v-else :data="users" border size="small">
-                <el-table-column prop="id" label="ID" width="70" />
-                <el-table-column prop="username" label="用户名" width="160" />
-                <el-table-column prop="nickname" label="昵称" width="160" />
-                <el-table-column label="角色" width="110">
-                    <template #default="{ row }">
-                        <el-tag :type="row.role === 'ADMIN' ? 'danger' : 'info'" size="small">
-                            {{ row.role }}
-                        </el-tag>
-                    </template>
-                </el-table-column>
-                <el-table-column label="状态" width="100">
-                    <template #default="{ row }">
-                        <el-tag :type="row.deleted === 0 ? 'success' : 'info'" size="small">
-                            {{ row.deleted === 0 ? '正常' : '已禁用' }}
-                        </el-tag>
-                    </template>
-                </el-table-column>
-                <el-table-column prop="createdAt" label="注册时间" width="180" />
-                <el-table-column label="操作">
-                    <template #default="{ row }">
-                        <el-button
-                            v-if="row.role !== 'ADMIN'"
-                            link
-                            :type="row.deleted === 0 ? 'danger' : 'primary'"
-                            @click="toggle(row)"
-                        >
-                            {{ row.deleted === 0 ? '禁用' : '启用' }}
-                        </el-button>
-                        <span v-else class="hint">管理员不可禁用</span>
-                    </template>
-                </el-table-column>
-            </el-table>
-        </el-card>
+            <div v-if="!isAdmin" class="m-4 rounded-lg border border-warn bg-warn-soft p-4 text-sm text-warn">
+                当前账号不是管理员，看不到用户列表。注册时把用户名设成 admin 就会获得管理员角色。
+            </div>
+
+            <div v-else class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="border-b border-line-soft bg-surface-2 text-xs text-ink-muted">
+                        <tr>
+                            <th class="px-4 py-2 font-medium">ID</th>
+                            <th class="px-3 py-2 font-medium">用户名</th>
+                            <th class="px-3 py-2 font-medium">昵称</th>
+                            <th class="px-3 py-2 font-medium">角色</th>
+                            <th class="px-3 py-2 font-medium">状态</th>
+                            <th class="px-3 py-2 font-medium">注册时间</th>
+                            <th class="px-3 py-2 font-medium">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="row in users" :key="row.id" class="border-t border-line-soft">
+                            <td class="px-4 py-3 text-xs text-ink-muted">{{ row.id }}</td>
+                            <td class="px-3 py-3 text-ink">{{ row.username }}</td>
+                            <td class="px-3 py-3 text-ink-muted">{{ row.nickname || '—' }}</td>
+                            <td class="px-3 py-3">
+                                <span class="rounded-full px-2 py-0.5 text-xs" :class="row.role === 'ADMIN' ? 'bg-danger-soft text-danger' : 'bg-surface-2 text-ink-muted'">{{ row.role }}</span>
+                            </td>
+                            <td class="px-3 py-3">
+                                <span class="rounded-full px-2 py-0.5 text-xs" :class="row.deleted === 0 ? 'bg-ok-soft text-ok' : 'bg-surface-2 text-ink-muted'">{{ row.deleted === 0 ? '正常' : '已禁用' }}</span>
+                            </td>
+                            <td class="px-3 py-3 text-xs text-ink-muted">{{ row.createdAt }}</td>
+                            <td class="px-3 py-3">
+                                <button v-if="row.role !== 'ADMIN'" type="button" class="text-xs hover:underline" :class="row.deleted === 0 ? 'text-danger' : 'text-brand'" @click="toggle(row)">
+                                    {{ row.deleted === 0 ? '禁用' : '启用' }}
+                                </button>
+                                <span v-else class="text-xs text-ink-subtle">管理员不可禁用</span>
+                            </td>
+                        </tr>
+                        <tr v-if="users.length === 0">
+                            <td colspan="7" class="px-4 py-10 text-center text-sm text-ink-muted">还没有用户。</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </div>
 </template>
 
@@ -180,22 +171,3 @@ onMounted(() => {
     }
 });
 </script>
-
-<style scoped>
-.block { margin-bottom: var(--sl-s4); }
-.test-result { margin-left: 12px; font-size: 12px; }
-.test-result.ok { color: var(--sl-success); }
-.test-result.bad { color: var(--sl-danger); }
-.page {
-    padding: 20px;
-}
-.card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-.hint {
-    color: #909399;
-    font-size: 12px;
-}
-</style>

@@ -1,111 +1,99 @@
 <template>
-    <div class="page sl-page">
-        <el-card>
-            <div class="row">
-                <el-select v-model="courseId" placeholder="选择课程" style="width: 200px">
+    <div class="space-y-4">
+        <section class="rounded-xl border border-line bg-surface p-4">
+            <div class="flex flex-wrap items-center gap-3">
+                <el-select v-model="courseId" placeholder="选择课程" class="w-52">
                     <el-option v-for="c in courses" :key="c.id" :label="c.name" :value="c.id" />
                 </el-select>
-                <el-radio-group v-model="mode" size="small">
-                    <el-radio-button value="quick">快速自测</el-radio-button>
-                    <el-radio-button value="exam">按考核方案</el-radio-button>
-                </el-radio-group>
-                <template v-if="mode === 'quick'">
-                    <el-input-number v-model="count" :min="1" :max="50" />
-                    <span class="muted">题</span>
-                </template>
-                <el-button type="primary" :loading="loading" @click="generate">
-                    {{ mode === 'exam' ? '生成模拟卷' : '生成试卷' }}
-                </el-button>
-                <el-button v-if="result" @click="reset">再来一套</el-button>
-            </div>
-            <div class="muted tip">只抽单选、多选、判断、填空；主观题没法自动判分，不参与组卷。</div>
-        </el-card>
-
-        <el-card v-if="loading" class="block" shadow="never">
-            <el-skeleton :rows="6" animated />
-        </el-card>
-
-        <el-card v-else-if="!quiz && !result" class="block" shadow="never">
-            <el-empty description="选好课程和题量，点「生成试卷」开始自测" :image-size="90" />
-        </el-card>
-
-        <el-card v-else-if="quiz && !result" class="block">
-            <template #header>
-                <div class="card-header">
-                    <span>
-                        {{ quiz.title }} · 共 {{ quiz.questions.length }} 题
-                        <template v-if="quiz.requestedTotalScore">· 目标 {{ quiz.requestedTotalScore }} 分</template>
-                        <template v-if="quiz.totalScore">· 实际 {{ quiz.totalScore }} 分</template>
-                        <template v-if="quiz.durationMinutes">· {{ quiz.durationMinutes }} 分钟</template>
-                        <template v-if="quiz.knowledgeCount">· 覆盖 {{ quiz.coverage }}%（{{ quiz.coveredKnowledgeCount }}/{{ quiz.knowledgeCount }} 知识点）</template>
-                    </span>
-                    <span class="muted">答完记得交卷</span>
+                <div class="inline-flex rounded-lg border border-line bg-surface-2 p-0.5">
+                    <button type="button" class="rounded-md px-3 py-1.5 text-xs transition-colors" :class="mode === 'quick' ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted'" @click="mode = 'quick'">快速自测</button>
+                    <button type="button" class="rounded-md px-3 py-1.5 text-xs transition-colors" :class="mode === 'exam' ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted'" @click="mode = 'exam'">按考核方案</button>
                 </div>
-            </template>
-
-            <div v-for="q in quiz.questions" :key="q.questionId" class="q">
-                <div class="stem">{{ q.sort }}. {{ q.stem }} <span class="muted">（{{ q.score }} 分）</span></div>
-
-                <el-radio-group
-                    v-if="q.type === 'SINGLE' || q.type === 'JUDGE'"
-                    v-model="answers[q.questionId]"
-                >
-                    <el-radio
-                        v-for="(opt, i) in optionsOf(q)"
-                        :key="i"
-                        :value="opt.value"
-                        class="option"
-                    >
-                        {{ opt.label }}
-                    </el-radio>
-                </el-radio-group>
-
-                <el-checkbox-group
-                    v-else-if="q.type === 'MULTIPLE'"
-                    v-model="answers[q.questionId]"
-                >
-                    <el-checkbox
-                        v-for="(opt, i) in optionsOf(q)"
-                        :key="i"
-                        :value="opt.value"
-                        class="option"
-                    >
-                        {{ opt.label }}
-                    </el-checkbox>
-                </el-checkbox-group>
-
-                <el-input
-                    v-else
-                    v-model="answers[q.questionId]"
-                    placeholder="填写答案"
-                    style="max-width: 360px"
-                />
+                <label v-if="mode === 'quick'" class="flex items-center gap-2 text-xs text-ink-muted">
+                    题量
+                    <input v-model.number="count" type="number" min="1" max="50" class="w-16 rounded-md border border-line bg-reader px-2 py-1.5 text-sm text-ink outline-none focus:border-brand" />
+                </label>
+                <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm text-white disabled:opacity-40" :disabled="loading" @click="generate">
+                    {{ loading ? '生成中…' : mode === 'exam' ? '生成模拟卷' : '生成试卷' }}
+                </button>
+                <button v-if="result" type="button" class="rounded-md border border-line px-3 py-2 text-sm text-ink hover:bg-surface-2" @click="reset">再来一套</button>
             </div>
+            <p class="mt-3 text-xs text-ink-muted">只抽单选、多选、判断、填空；主观题没法自动判分，不参与组卷。</p>
+        </section>
 
-            <el-button type="primary" size="large" :loading="submitting" @click="submit">交卷</el-button>
-        </el-card>
+        <section v-if="loading" class="rounded-xl border border-line bg-surface p-6">
+            <div class="space-y-3">
+                <div v-for="i in 6" :key="i" class="h-4 animate-pulse rounded bg-surface-2" :style="{ width: `${92 - i * 8}%` }"></div>
+            </div>
+        </section>
 
-        <el-card v-if="result" class="block">
-            <div class="score-box">
-                <div class="score">{{ result.score }}</div>
-                <div class="muted">
-                    分 · 共 {{ result.total }} 题 · 全对 {{ result.correctCount }} 题
-                    <template v-if="result.totalScore">· 卷面 {{ result.earnedScore }} / {{ result.totalScore }}</template>
+        <section v-else-if="!quiz && !result" class="rounded-xl border border-line bg-surface p-10 text-center">
+            <p class="text-sm text-ink">选好课程，生成一套自测卷。</p>
+            <p class="mt-2 text-xs text-ink-muted">交卷后按题型和知识点回写掌握度。</p>
+        </section>
+
+        <section v-else-if="quiz && !result" class="rounded-xl border border-line bg-surface">
+            <header class="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-4 py-3">
+                <div>
+                    <h1 class="text-sm font-medium text-ink">{{ quiz.title }} · 共 {{ quiz.questions.length }} 题</h1>
+                    <p class="mt-1 text-xs text-ink-muted">
+                        <template v-if="quiz.requestedTotalScore">目标 {{ quiz.requestedTotalScore }} 分 · </template>
+                        <template v-if="quiz.totalScore">实际 {{ quiz.totalScore }} 分 · </template>
+                        <template v-if="quiz.durationMinutes">{{ quiz.durationMinutes }} 分钟 · </template>
+                        <template v-if="quiz.knowledgeCount">覆盖 {{ quiz.coverage }}%（{{ quiz.coveredKnowledgeCount }}/{{ quiz.knowledgeCount }} 知识点）</template>
+                    </p>
                 </div>
+                <span class="text-xs text-ink-subtle">答完记得交卷</span>
+            </header>
+
+            <div class="divide-y divide-line-soft px-4">
+                <article v-for="q in quiz.questions" :key="q.questionId" class="py-4">
+                    <p class="text-sm font-medium leading-relaxed text-ink">{{ q.sort }}. {{ q.stem }} <span class="text-xs font-normal text-ink-muted">（{{ q.score }} 分）</span></p>
+
+                    <div v-if="q.type === 'SINGLE' || q.type === 'JUDGE'" class="mt-3 grid gap-2 sm:grid-cols-2">
+                        <button v-for="(opt, i) in optionsOf(q)" :key="i" type="button" class="rounded-lg border px-3 py-2 text-left text-sm transition-colors" :class="optionClass(q, opt.value)" @click="selectOption(q, opt.value)">
+                            {{ opt.label }}
+                        </button>
+                    </div>
+
+                    <div v-else-if="q.type === 'MULTIPLE'" class="mt-3 grid gap-2 sm:grid-cols-2">
+                        <button v-for="(opt, i) in optionsOf(q)" :key="i" type="button" class="rounded-lg border px-3 py-2 text-left text-sm transition-colors" :class="optionClass(q, opt.value)" @click="toggleOption(q, opt.value)">
+                            {{ opt.label }}
+                        </button>
+                    </div>
+
+                    <input v-else v-model="answers[q.questionId]" type="text" placeholder="填写答案" class="mt-3 w-full max-w-md rounded-md border border-line bg-reader px-3 py-2 text-sm text-ink outline-none focus:border-brand" />
+                </article>
             </div>
 
-            <div v-for="item in result.items" :key="item.questionId" class="result-item">
-                <div class="stem">{{ item.stem }}</div>
-                <div class="answers">
-                    <el-tag :type="item.score >= 1 ? 'success' : item.score > 0 ? 'warning' : 'danger'" size="small">
-                        {{ item.score >= 1 ? '答对' : item.score > 0 ? '部分对' : '答错' }}
-                    </el-tag>
-                    <span>你的答案：{{ (item.yourAnswer || []).join('、') || '未作答' }}</span>
-                    <span>正确答案：{{ (item.correctAnswer || []).join('、') }}</span>
-                </div>
-                <div v-if="item.analysis" class="analysis">解析：{{ item.analysis }}</div>
+            <div class="border-t border-line-soft px-4 py-4">
+                <button type="button" class="rounded-md bg-brand px-5 py-2.5 text-sm text-white disabled:opacity-40" :disabled="submitting" @click="submit">
+                    {{ submitting ? '交卷中…' : '交卷' }}
+                </button>
             </div>
-        </el-card>
+        </section>
+
+        <section v-if="result" class="rounded-xl border border-line bg-surface">
+            <header class="flex flex-wrap items-baseline gap-3 border-b border-line-soft px-4 py-4">
+                <b class="text-3xl font-semibold text-ink-strong">{{ result.score }}</b>
+                <span class="text-sm text-ink-muted">分 · 共 {{ result.total }} 题 · 全对 {{ result.correctCount }} 题</span>
+                <span v-if="result.totalScore" class="text-xs text-ink-muted">卷面 {{ result.earnedScore }} / {{ result.totalScore }}</span>
+            </header>
+
+            <div class="divide-y divide-line-soft px-4">
+                <article v-for="item in result.items" :key="item.questionId" class="py-4">
+                    <p class="text-sm font-medium leading-relaxed text-ink">{{ item.stem }}</p>
+                    <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                        <span class="rounded-full px-2 py-0.5" :class="item.score >= 1 ? 'bg-ok-soft text-ok' : item.score > 0 ? 'bg-warn-soft text-warn' : 'bg-danger-soft text-danger'">
+                            {{ item.score >= 1 ? '答对' : item.score > 0 ? '部分对' : '答错' }}
+                        </span>
+                        <span class="text-ink-muted">你的答案：{{ (item.yourAnswer || []).join('、') || '未作答' }}</span>
+                        <span class="text-ink-muted">正确答案：{{ (item.correctAnswer || []).join('、') }}</span>
+                    </div>
+                    <p v-if="item.analysis" class="mt-2 text-xs leading-relaxed text-ink-muted">解析：{{ item.analysis }}</p>
+                </article>
+            </div>
+        </section>
     </div>
 </template>
 
@@ -137,6 +125,26 @@ const optionsOf = (q: any) => {
         value: LETTERS[i],
         label: `${LETTERS[i]}. ${text}`
     }));
+};
+
+const optionClass = (q: any, value: string) => {
+    const selected = q.type === 'MULTIPLE'
+        ? (answers[q.questionId] || []).includes(value)
+        : answers[q.questionId] === value;
+    return selected
+        ? 'border-brand bg-brand-soft text-ink-blue'
+        : 'border-line bg-surface text-ink hover:bg-surface-2';
+};
+
+const selectOption = (q: any, value: string) => {
+    answers[q.questionId] = value;
+};
+
+const toggleOption = (q: any, value: string) => {
+    const current = Array.isArray(answers[q.questionId]) ? answers[q.questionId] : [];
+    answers[q.questionId] = current.includes(value)
+        ? current.filter((item: string) => item !== value)
+        : [...current, value];
 };
 
 const buildBlueprint = async () => {
@@ -217,69 +225,3 @@ onMounted(async () => {
     courseId.value = data.records[0]?.id ?? null;
 });
 </script>
-
-<style scoped>
-.page {
-    padding: 20px;
-}
-.row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-.tip {
-    margin-top: 10px;
-}
-.block {
-    margin-top: 16px;
-}
-.card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-.muted {
-    color: #909399;
-    font-size: 13px;
-}
-.q {
-    padding: 14px 0;
-    border-bottom: 1px solid #f0f2f5;
-}
-.stem {
-    font-weight: 500;
-    margin-bottom: 10px;
-    line-height: 1.6;
-}
-.option {
-    display: block;
-    height: 30px;
-}
-.score-box {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    margin-bottom: 16px;
-}
-.score {
-    font-size: 42px;
-    font-weight: 700;
-    color: #409eff;
-}
-.result-item {
-    padding: 12px 0;
-    border-bottom: 1px dashed #ebeef5;
-}
-.answers {
-    display: flex;
-    gap: 14px;
-    font-size: 13px;
-    color: #606266;
-    margin-top: 6px;
-}
-.analysis {
-    margin-top: 6px;
-    font-size: 13px;
-    color: #909399;
-}
-</style>
