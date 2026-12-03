@@ -161,8 +161,9 @@
                 <el-table-column prop="type" label="类型" width="90" />
                 <el-table-column prop="importance" label="重要度" width="80" />
                 <el-table-column prop="pageNo" label="页码" width="70" />
-                <el-table-column label="操作" width="90">
+                <el-table-column label="操作" width="140">
                     <template #default="{ row }">
+                        <el-button link type="primary" @click="openEditKnowledge(row)">编辑</el-button>
                         <el-button link type="danger" @click="removeKnowledge(row)">删除</el-button>
                     </template>
                 </el-table-column>
@@ -196,6 +197,28 @@
         </el-drawer>
 
         <!-- 资料文字：PDF 解析结果，可搜索 -->
+        <el-dialog v-model="knowledgeEditVisible" title="编辑知识点" width="480px">
+            <el-form label-width="80px">
+                <el-form-item label="名称" required>
+                    <el-input v-model="knowledgeForm.name" placeholder="知识点名称" />
+                </el-form-item>
+                <el-form-item label="类型">
+                    <el-select v-model="knowledgeForm.type" style="width: 100%">
+                        <el-option label="概念" value="CONCEPT" />
+                        <el-option label="技能" value="SKILL" />
+                        <el-option label="案例" value="CASE" />
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="重要度">
+                    <el-input-number v-model="knowledgeForm.importance" :min="1" :max="5" />
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="knowledgeEditVisible = false">取消</el-button>
+                <el-button type="primary" :loading="knowledgeSaving" @click="saveKnowledgeEdit">保存</el-button>
+            </template>
+        </el-dialog>
+
         <el-dialog v-model="pageVisible" :title="`文字内容 · ${pageMaterial?.title || ''}`" width="760px">
             <div class="row" style="margin-bottom: 12px">
                 <el-input
@@ -244,6 +267,7 @@ import {
     deleteCourse,
     deleteKnowledge,
     deleteMaterial,
+    updateKnowledge,
     getChapters,
     getCourses,
     getKnowledgeByChapter,
@@ -280,6 +304,17 @@ const assessmentLoading = ref(false);
 const activeChapter = ref<any>(null);
 const knowledges = ref<any[]>([]);
 const knowledgeName = ref('');
+const knowledgeEditVisible = ref(false);
+const knowledgeSaving = ref(false);
+const knowledgeForm = reactive<any>({
+    id: null,
+    chapterId: null,
+    name: '',
+    type: 'CONCEPT',
+    importance: 3,
+    pageNo: null,
+    materialId: null
+});
 
 /** 点章节行，下面切换成这一章的知识点 */
 const selectChapter = async (row: any) => {
@@ -301,6 +336,44 @@ const addKnowledge = async () => {
     knowledgeName.value = '';
     knowledges.value = await getKnowledgeByChapter(activeChapter.value.id);
     ElMessage.success('已添加');
+};
+
+const openEditKnowledge = (row: any) => {
+    Object.assign(knowledgeForm, {
+        id: row.id,
+        chapterId: row.chapterId || activeChapter.value?.id,
+        name: row.name || '',
+        type: row.type || 'CONCEPT',
+        importance: row.importance || 3,
+        pageNo: row.pageNo ?? null,
+        materialId: row.materialId ?? null
+    });
+    knowledgeEditVisible.value = true;
+};
+
+const saveKnowledgeEdit = async () => {
+    if (!knowledgeForm.name.trim()) {
+        ElMessage.warning('知识点名称不能为空');
+        return;
+    }
+    knowledgeSaving.value = true;
+    try {
+        await updateKnowledge(knowledgeForm.id, {
+            chapterId: knowledgeForm.chapterId,
+            name: knowledgeForm.name.trim(),
+            type: knowledgeForm.type,
+            importance: knowledgeForm.importance,
+            pageNo: knowledgeForm.pageNo,
+            materialId: knowledgeForm.materialId
+        });
+        knowledgeEditVisible.value = false;
+        if (activeChapter.value?.id) {
+            knowledges.value = await getKnowledgeByChapter(activeChapter.value.id);
+        }
+        ElMessage.success('已保存');
+    } finally {
+        knowledgeSaving.value = false;
+    }
 };
 
 const removeKnowledge = async (row: any) => {

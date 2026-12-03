@@ -102,6 +102,8 @@ export const getKnowledgeByCourse = (courseId: number) => http.get('/knowledge/b
 export const createKnowledge = (courseId: number, data: object) =>
     http.post(`/knowledge/${courseId}`, data);
 
+export const updateKnowledge = (id: number, data: object) => http.put(`/knowledge/${id}`, data);
+
 export const deleteKnowledge = (id: number) => http.delete(`/knowledge/${id}`);
 
 /** 覆盖与调度 */
