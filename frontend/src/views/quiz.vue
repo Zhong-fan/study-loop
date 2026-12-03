@@ -34,8 +34,10 @@
                 <div class="card-header">
                     <span>
                         {{ quiz.title }} · 共 {{ quiz.questions.length }} 题
-                        <template v-if="quiz.totalScore">· 总分 {{ quiz.totalScore }}</template>
+                        <template v-if="quiz.requestedTotalScore">· 目标 {{ quiz.requestedTotalScore }} 分</template>
+                        <template v-if="quiz.totalScore">· 实际 {{ quiz.totalScore }} 分</template>
                         <template v-if="quiz.durationMinutes">· {{ quiz.durationMinutes }} 分钟</template>
+                        <template v-if="quiz.knowledgeCount">· 覆盖 {{ quiz.coverage }}%（{{ quiz.coveredKnowledgeCount }}/{{ quiz.knowledgeCount }} 知识点）</template>
                     </span>
                     <span class="muted">答完记得交卷</span>
                 </div>

@@ -12,6 +12,7 @@ import com.studyloop.practice.entity.Quiz;
 import com.studyloop.practice.entity.QuizAnswer;
 import com.studyloop.practice.entity.QuizItem;
 import com.studyloop.practice.judge.AnswerJudge;
+import com.studyloop.practice.client.ContentKnowledgeClient;
 import com.studyloop.practice.mapper.QuestionMapper;
 import com.studyloop.practice.mapper.QuizAnswerMapper;
 import com.studyloop.practice.mapper.QuizItemMapper;
@@ -34,6 +35,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.LinkedHashMap;
 
 /**
  * 组卷与交卷判分。
@@ -57,18 +60,21 @@ public class QuizServiceImpl implements QuizService {
     private final QuestionMapper questionMapper;
     private final ReviewService reviewService;
     private final ObjectMapper objectMapper;
+    private final ContentKnowledgeClient contentKnowledgeClient;
 
     public QuizServiceImpl(QuizMapper quizMapper,
                            QuizItemMapper quizItemMapper,
                            QuizAnswerMapper quizAnswerMapper,
                            QuestionMapper questionMapper,
-                           ReviewService reviewService, ObjectMapper objectMapper) {
+                           ReviewService reviewService, ObjectMapper objectMapper,
+                           ContentKnowledgeClient contentKnowledgeClient) {
         this.quizMapper = quizMapper;
         this.quizItemMapper = quizItemMapper;
         this.quizAnswerMapper = quizAnswerMapper;
         this.questionMapper = questionMapper;
         this.reviewService = reviewService;
         this.objectMapper = objectMapper;
+        this.contentKnowledgeClient = contentKnowledgeClient;
     }
 
     @Override
@@ -219,6 +225,52 @@ public class QuizServiceImpl implements QuizService {
             questions.add(q);
         }
         vo.setQuestions(questions);
+
+        Map<String, Integer> typeDist = new LinkedHashMap<>();
+        Map<Integer, Integer> difficultyDist = new TreeMap<>();
+        Set<Long> knowledgeIds = new LinkedHashSet<>();
+        for (QuizItem item : items) {
+            Question question = questionMap.get(item.getQuestionId());
+            if (question == null) {
+                continue;
+            }
+            typeDist.merge(question.getType(), 1, Integer::sum);
+            if (question.getDifficulty() != null) {
+                difficultyDist.merge(question.getDifficulty(), 1, Integer::sum);
+            }
+            if (question.getKnowledgeId() != null) {
+                knowledgeIds.add(question.getKnowledgeId());
+            }
+        }
+        vo.setTypeDistribution(typeDist);
+        vo.setDifficultyDistribution(difficultyDist);
+        vo.setCoveredKnowledgeCount(knowledgeIds.size());
+
+        try {
+            List<Map<String, Object>> all = contentKnowledgeClient
+                    .byCourse(UserContext.requireUserId(), quiz.getCourseId()).getData();
+            int totalKnowledge = all == null ? 0 : all.size();
+            vo.setKnowledgeCount(totalKnowledge);
+            vo.setCoverage(totalKnowledge == 0 ? 0.0
+                    : Math.round(knowledgeIds.size() * 1000.0 / totalKnowledge) / 10.0);
+        } catch (Exception e) {
+            vo.setKnowledgeCount(0);
+            vo.setCoverage(0.0);
+        }
+
+        if (quiz.getBlueprintJson() != null && !quiz.getBlueprintJson().isBlank()) {
+            try {
+                var bp = objectMapper.readTree(quiz.getBlueprintJson());
+                vo.setRequestedTotalScore(bp.path("totalScore").asDouble(0));
+                int requested = 0;
+                for (var item : bp.path("items")) {
+                    requested += item.path("count").asInt(0);
+                }
+                vo.setRequestedQuestionCount(requested);
+            } catch (Exception ignored) {
+                // 蓝图快照坏了不影响看卷子
+            }
+        }
         return vo;
     }
 
