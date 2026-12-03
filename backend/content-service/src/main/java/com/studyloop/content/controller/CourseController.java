@@ -3,6 +3,7 @@ package com.studyloop.content.controller;
 import com.studyloop.common.result.PageResult;
 import com.studyloop.common.context.UserContext;
 import com.studyloop.common.result.Result;
+import com.studyloop.common.web.PageGuard;
 import com.studyloop.content.dto.CourseCreateRequest;
 import com.studyloop.content.dto.CourseUpdateRequest;
 import com.studyloop.content.service.CourseService;
@@ -43,6 +44,7 @@ public class CourseController {
             @RequestParam(defaultValue = "1") long page,
             @RequestParam(defaultValue = "10") long size,
             @RequestParam(required = false) String keyword) {
+        PageGuard.check(page, size);
         return Result.ok(courseService.page(page, size, keyword));
     }
 
