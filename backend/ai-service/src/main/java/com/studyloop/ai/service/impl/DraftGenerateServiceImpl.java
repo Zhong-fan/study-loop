@@ -65,7 +65,11 @@ public class DraftGenerateServiceImpl implements DraftGenerateService {
         List<String> errors = List.of();
         for (int attempt = 1; attempt <= 2; attempt++) {
             try {
-                String content = llmClient.chat(SYSTEM_PROMPT, buildPrompt(request) + retryHint(errors));
+                int maxTokens = switch (request.getType()) {
+                    case "SUBJECTIVE", "CODE", "COMPOSITE" -> 3000;
+                    default -> 1600;
+                };
+                String content = llmClient.chat(SYSTEM_PROMPT, buildPrompt(request) + retryHint(errors), maxTokens);
                 JsonNode root = objectMapper.readTree(stripFence(content));
                 if (!root.isArray()) {
                     errors = List.of("根节点必须是数组");

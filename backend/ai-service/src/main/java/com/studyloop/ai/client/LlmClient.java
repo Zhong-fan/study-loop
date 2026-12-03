@@ -32,11 +32,16 @@ public class LlmClient {
     }
 
     public String chat(String systemPrompt, String userPrompt) {
+        return chat(systemPrompt, userPrompt, 1600);
+    }
+
+    /** 长答案题型（主观/代码/综合）需要更高输出上限，避免 JSON 被截断 */
+    public String chat(String systemPrompt, String userPrompt, int maxOutputTokens) {
         return call(systemPrompt, Map.of(
                 "model", properties.getModel(),
                 "instructions", systemPrompt,
                 "input", userPrompt,
-                "max_output_tokens", 1600
+                "max_output_tokens", maxOutputTokens
         ));
     }
 
