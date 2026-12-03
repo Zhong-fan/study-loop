@@ -130,8 +130,10 @@ router.beforeEach((to, _from, next) => {
     }
 });
 
-router.afterEach(() => {
+router.afterEach((to) => {
     NProgress.done();
+    const pageTitle = typeof to.meta.title === 'string' ? to.meta.title : '';
+    document.title = pageTitle ? `${pageTitle} · CMMR` : 'CMMR · 课程资料管理与错题复习';
     // hash 路由下 scrollBehavior 偶发不生效，这里再兜底一次
     requestAnimationFrame(() => window.scrollTo(0, 0));
 });
