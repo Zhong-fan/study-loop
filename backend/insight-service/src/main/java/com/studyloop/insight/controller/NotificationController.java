@@ -2,6 +2,7 @@ package com.studyloop.insight.controller;
 
 import com.studyloop.common.context.UserContext;
 import com.studyloop.common.result.Result;
+import com.studyloop.common.web.PageGuard;
 import com.studyloop.insight.service.NotificationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,6 +29,7 @@ public class NotificationController {
     @GetMapping
     public Result<Map<String, Object>> list(@RequestParam(defaultValue = "1") int page,
                                             @RequestParam(defaultValue = "10") int size) {
+        PageGuard.check(page, size);
         return Result.ok(notificationService.list(UserContext.requireUserId(), page, size));
     }
 

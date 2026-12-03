@@ -3,6 +3,7 @@ package com.studyloop.practice.controller;
 import com.studyloop.common.context.UserContext;
 import com.studyloop.common.result.PageResult;
 import com.studyloop.common.result.Result;
+import com.studyloop.common.web.PageGuard;
 import com.studyloop.practice.dto.QuestionCreateRequest;
 import com.studyloop.practice.dto.QuestionDraftRequest;
 import com.studyloop.practice.dto.QuestionUpdateRequest;
@@ -121,6 +122,7 @@ public class QuestionController {
             @RequestParam(required = false) Long courseId,
             @RequestParam(required = false) String type,
             @RequestParam(required = false) Integer status) {
+        PageGuard.check(page, size);
         return Result.ok(questionService.page(page, size, courseId, type, status));
     }
 
