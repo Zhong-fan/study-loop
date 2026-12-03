@@ -23,6 +23,9 @@ export const getChapters = (courseId: number) => http.get(`/courses/${courseId}/
 export const createChapter = (courseId: number, data: object) =>
     http.post(`/courses/${courseId}/chapters`, data);
 
+export const updateChapter = (id: number, data: { title: string; sort?: number }) =>
+    http.put(`/chapters/${id}`, data);
+
 export const deleteChapter = (id: number) => http.delete(`/chapters/${id}`);
 
 /** 资料 */
