@@ -80,6 +80,7 @@ public class QuestionGenerateService {
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("type", questionType);
             payload.put("count", count);
+            payload.put("bloomTarget", importance(k) >= 4 ? "UNDERSTAND,APPLY" : "REMEMBER,UNDERSTAND");
             payload.put("materialId", k.get("materialId"));
             payload.put("knowledge", List.of(Map.of("id", knowledgeId, "name", k.get("name"))));
             List<Map<String, Object>> evPayload = new ArrayList<>();

@@ -42,6 +42,9 @@ public class Question {
     /** SINGLE 单选 / MULTIPLE 多选 / JUDGE 判断 / BLANK 填空 / SUBJECTIVE 主观 / IMAGE 图片 */
     private String type;
 
+    /** 认知层级：REMEMBER / UNDERSTAND / APPLY / ANALYZE */
+    private String bloom;
+
     private String stem;
 
     /** JSON 数组，如 ["A. 红黑树", "B. 二叉堆"]；判断题和主观题为空 */

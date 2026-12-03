@@ -92,6 +92,7 @@ public class QuestionDraftService {
         question.setChapterId(chapterId);
         question.setKnowledgeId(primaryKnowledgeId(draft));
         question.setType(draft.getType());
+        question.setBloom(draft.getBloom());
         question.setStem(draft.getStem());
         question.setOptions(toJson(draft.getOptions()));
         question.setAnswer(toJson(draft.getAnswer()));

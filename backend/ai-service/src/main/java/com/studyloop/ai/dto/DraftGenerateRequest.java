@@ -19,6 +19,9 @@ public class DraftGenerateRequest {
 
     private Long materialId;
 
+    /** 目标认知层级，逗号分隔；不传则默认覆盖识记/理解/应用 */
+    private String bloomTarget;
+
     @NotEmpty(message = "至少给一个知识点")
     private List<KnowledgeRef> knowledge;
 
