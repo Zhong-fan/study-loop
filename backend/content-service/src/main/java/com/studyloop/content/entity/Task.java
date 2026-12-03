@@ -24,7 +24,7 @@ public class Task {
 
     private Long materialId;
 
-    /** PARSE 解析 / OCR 识别 */
+    /** PARSE 解析 / OCR 识别 / KNOWLEDGE_EXTRACT 知识点抽取 */
     private String type;
 
     /** PENDING / RUNNING / SUCCESS / FAILED */
@@ -33,6 +33,12 @@ public class Task {
     private Integer retryCount;
 
     private String errorMsg;
+
+    /** 任务结果 JSON（异步知识点抽取） */
+    private String resultJson;
+
+    /** 0-100 */
+    private Integer progress;
 
     private LocalDateTime createdAt;
 
