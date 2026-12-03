@@ -65,6 +65,14 @@
                     暂时没有不熟的知识点。
                 </div>
                 <base-chart v-else :option="weakOption" :height="weakHeight" />
+                <div v-if="weakRows.length" class="mt-3 divide-y divide-line-soft border-t border-line-soft">
+                    <div v-for="item in weakRows" :key="item.knowledgeId" class="flex items-center gap-3 py-2 text-sm">
+                        <span class="min-w-0 flex-1 truncate text-ink">{{ item.name }}</span>
+                        <span class="text-xs text-ink-muted">正确率 {{ percent(item.accuracy) }}</span>
+                        <span class="text-xs text-ink-subtle">复习 {{ item.totalCount }} 次</span>
+                        <button type="button" class="text-xs text-danger hover:underline" @click="resetWeak(item)">重置</button>
+                    </div>
+                </div>
             </section>
 
             <section v-if="transferList.length" class="mt-4 rounded-xl border border-line bg-surface p-4">
@@ -90,7 +98,8 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { getCoverage, getCourses, getOverview, getTransfer, getTrend, getWeakKnowledge } from '@/api';
+import { getCoverage, getCourses, getKnowledgeByCourse, getOverview, getTransfer, getTrend, getWeakKnowledge, resetMastery } from '@/api';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import BaseChart from '@/components/base-chart.vue';
 
 const loading = ref(true);
@@ -107,11 +116,42 @@ const coverage = ref<any>({ totalKnowledge: 0, practiced: 0, mastered: 0, covera
 const courses = ref<any[]>([]);
 const courseId = ref<number | null>(null);
 const weakKnowledge = ref<any[]>([]);
+const knowledgeNames = ref<Record<number, string>>({});
 const transferList = ref<any[]>([]);
 const trend = ref<any[]>([]);
 
 const percent = (value: number | null | undefined) =>
     value === null || value === undefined ? '—' : `${Math.round(value * 100)}%`;
+
+const weakRows = computed(() =>
+    weakKnowledge.value.map((item: any) => ({
+        ...item,
+        name: knowledgeNames.value[item.knowledgeId] || `知识点 #${item.knowledgeId}`
+    }))
+);
+
+const loadWeak = async () => {
+    weakKnowledge.value = await getWeakKnowledge();
+};
+
+const resetWeak = async (item: any) => {
+    try {
+        await ElMessageBox.confirm(
+            `重置《${item.name}》的掌握度？只清掌握度，不删除题目和历史作答。`,
+            '重置掌握度',
+            { type: 'warning', confirmButtonText: '重置', cancelButtonText: '取消' }
+        );
+    } catch {
+        return;
+    }
+    await resetMastery(item.knowledgeId);
+    await loadWeak();
+    overview.value = await getOverview();
+    if (courseId.value) {
+        coverage.value = await getCoverage(courseId.value);
+    }
+    ElMessage.success('已重置');
+};
 
 const statCards = computed(() => [
     {
@@ -302,6 +342,12 @@ onMounted(async () => {
         if (courses.value.length > 0) {
             courseId.value = courses.value[0].id;
             await loadCoverage();
+            const lists = await Promise.all(
+                courses.value.map((c: any) => getKnowledgeByCourse(c.id).catch(() => []))
+            );
+            const names: Record<number, string> = {};
+            lists.flat().forEach((k: any) => { names[k.id] = k.name; });
+            knowledgeNames.value = names;
         }
     } finally {
         loading.value = false;

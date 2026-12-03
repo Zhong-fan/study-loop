@@ -116,6 +116,9 @@ export const getDueMastery = () => http.get('/insight/due');
 
 export const getWeakKnowledge = () => http.get('/insight/weak');
 export const getTransfer = () => http.get('/insight/transfer');
+
+export const resetMastery = (knowledgeId: number) =>
+    http.delete(`/insight/mastery/knowledge/${knowledgeId}`);
 export const getExams = (courseId: number) => http.get('/exams', { courseId });
 export const createExam = (data: any) => http.post('/exams', data);
 export const deleteExam = (id: number) => http.delete(`/exams/${id}`);
