@@ -5,7 +5,10 @@ import cn.hutool.jwt.JWTUtil;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -27,6 +30,14 @@ import java.util.List;
  */
 @Component
 public class AuthFilter implements GlobalFilter, Ordered {
+
+    private static final Logger LOG = LoggerFactory.getLogger(AuthFilter.class);
+
+    private final ReactiveStringRedisTemplate redis;
+
+    public AuthFilter(ReactiveStringRedisTemplate redis) {
+        this.redis = redis;
+    }
 
     /** 必须和 user-service 的 JwtHelper 用同一个 JWT_SECRET，否则验签失败 */
     private static final byte[] SECRET = requireSecret().getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -69,6 +80,24 @@ public class AuthFilter implements GlobalFilter, Ordered {
 
         // 先读原始头，再构建去掉伪造头的请求；withClientIp 会清空原请求的该头
         String contentOwner = exchange.getRequest().getHeaders().getFirst("X-Content-Owner-Id");
+        ServerHttpRequest newRequest = withIdentity(exchange, claims, contentOwner);
+
+        // 版本号由 user-service 在禁用/改角色时递增；Redis 查不到时降级放行（兼容旧 token）
+        return redis.opsForValue().get("auth:ver:" + claims.userId())
+                .defaultIfEmpty("")
+                .flatMap(version -> {
+                    if (!version.isBlank() && !version.equals(String.valueOf(claims.version()))) {
+                        return reject(exchange);
+                    }
+                    return chain.filter(exchange.mutate().request(newRequest).build());
+                })
+                .onErrorResume(e -> {
+                    LOG.warn("检查 token 版本失败，降级放行 userId={}", claims.userId(), e);
+                    return chain.filter(exchange.mutate().request(newRequest).build());
+                });
+    }
+
+    private ServerHttpRequest withIdentity(ServerWebExchange exchange, Claims claims, String contentOwner) {
         ServerHttpRequest base = withClientIp(exchange);
         ServerHttpRequest.Builder builder = base.mutate()
                 .header("X-User-Id", String.valueOf(claims.userId()))
@@ -78,12 +107,10 @@ public class AuthFilter implements GlobalFilter, Ordered {
         } else {
             builder.headers(headers -> headers.remove("X-Content-Owner-Id"));
         }
-        ServerHttpRequest newRequest = builder.build();
-
-        return chain.filter(exchange.mutate().request(newRequest).build());
+        return builder.build();
     }
 
-    private record Claims(Long userId, String role) {
+    private record Claims(Long userId, String role, int version) {
     }
 
     /** 验签并取出用户 id/角色，任何一步失败都返回 null */
@@ -103,8 +130,10 @@ public class AuthFilter implements GlobalFilter, Ordered {
                 return null;
             }
             Object role = jwt.getPayload("role");
+            Object version = jwt.getPayload("ver");
             return new Claims(Long.parseLong(userId.toString()),
-                    role == null ? "STUDENT" : role.toString());
+                    role == null ? "STUDENT" : role.toString(),
+                    version == null ? 0 : Integer.parseInt(version.toString()));
         } catch (Exception e) {
             // token 格式不对、被改过、过期，都在这里兜住
             return null;

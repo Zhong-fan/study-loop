@@ -7,6 +7,7 @@ import com.studyloop.common.result.ErrorCode;
 import com.studyloop.common.result.Result;
 import com.studyloop.user.entity.User;
 import com.studyloop.user.mapper.UserMapper;
+import com.studyloop.user.service.TokenVersionService;
 import com.studyloop.user.vo.UserVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,9 +33,11 @@ import java.util.List;
 public class AdminController {
 
     private final UserMapper userMapper;
+    private final TokenVersionService tokenVersions;
 
-    public AdminController(UserMapper userMapper) {
+    public AdminController(UserMapper userMapper, TokenVersionService tokenVersions) {
         this.userMapper = userMapper;
+        this.tokenVersions = tokenVersions;
     }
 
     @Operation(summary = "用户列表")
@@ -69,7 +72,29 @@ public class AdminController {
             throw new BizException(ErrorCode.BUSINESS_ERROR, "不能禁用管理员自己");
         }
         user.setDeleted(deleted == 0 ? 0 : 1);
-        userMapper.updateById(user);
+        // 禁用/启用都让旧 token 立即失效
+        tokenVersions.bump(user);
+        return Result.ok();
+    }
+
+    @Operation(summary = "修改角色（STUDENT / ADMIN）")
+    @PutMapping("/users/{id}/role")
+    public Result<Void> setRole(@PathVariable Long id, @RequestParam String role) {
+        requireAdmin();
+        String normalized = role == null ? "" : role.trim().toUpperCase();
+        if (!"STUDENT".equals(normalized) && !"ADMIN".equals(normalized)) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "角色只能是 STUDENT 或 ADMIN");
+        }
+        User user = userMapper.selectById(id);
+        if (user == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "用户不存在");
+        }
+        if (id.equals(UserContext.requireUserId())) {
+            throw new BizException(ErrorCode.BUSINESS_ERROR, "不能修改自己的角色");
+        }
+        user.setRole(normalized);
+        // 角色变更后旧 token 立即失效，必须重新登录
+        tokenVersions.bump(user);
         return Result.ok();
     }
 

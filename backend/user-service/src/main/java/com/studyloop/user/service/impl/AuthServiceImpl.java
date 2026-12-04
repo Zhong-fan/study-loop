@@ -8,6 +8,7 @@ import com.studyloop.user.entity.User;
 import com.studyloop.user.mapper.UserMapper;
 import com.studyloop.user.service.AuthService;
 import com.studyloop.user.service.LoginAttemptService;
+import com.studyloop.user.service.TokenVersionService;
 import com.studyloop.user.util.JwtHelper;
 import com.studyloop.user.vo.LoginVO;
 import com.studyloop.common.exception.BizException;
@@ -39,10 +40,13 @@ public class AuthServiceImpl implements AuthService {
 
     private final UserMapper userMapper;
     private final LoginAttemptService loginAttempts;
+    private final TokenVersionService tokenVersions;
 
-    public AuthServiceImpl(UserMapper userMapper, LoginAttemptService loginAttempts) {
+    public AuthServiceImpl(UserMapper userMapper, LoginAttemptService loginAttempts,
+                           TokenVersionService tokenVersions) {
         this.userMapper = userMapper;
         this.loginAttempts = loginAttempts;
+        this.tokenVersions = tokenVersions;
     }
 
     @Override
@@ -99,7 +103,9 @@ public class AuthServiceImpl implements AuthService {
 
         LoginVO vo = new LoginVO();
         String role = user.getRole() == null ? "STUDENT" : user.getRole();
-        vo.setToken(JwtHelper.create(user.getId(), role));
+        int tokenVersion = tokenVersions.current(user);
+        tokenVersions.sync(user.getId(), tokenVersion);
+        vo.setToken(JwtHelper.create(user.getId(), role, tokenVersion));
         vo.setUserId(user.getId());
         vo.setUsername(user.getUsername());
         vo.setNickname(user.getNickname());
