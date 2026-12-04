@@ -42,14 +42,12 @@ public class ChapterController {
     @Operation(summary = "新增章节")
     @PostMapping("/courses/{courseId}/chapters")
     public Result<Long> create(@PathVariable Long courseId, @RequestBody @Valid ChapterRequest request) {
-        UserContext.requireAdmin();
         return Result.ok(chapterService.create(courseId, request));
     }
 
     @Operation(summary = "修改章节")
     @PutMapping("/chapters/{id}")
     public Result<Void> update(@PathVariable Long id, @RequestBody @Valid ChapterRequest request) {
-        UserContext.requireAdmin();
         chapterService.update(id, request);
         return Result.ok();
     }
@@ -57,7 +55,6 @@ public class ChapterController {
     @Operation(summary = "删除章节")
     @DeleteMapping("/chapters/{id}")
     public Result<Void> delete(@PathVariable Long id) {
-        UserContext.requireAdmin();
         chapterService.delete(id);
         return Result.ok();
     }

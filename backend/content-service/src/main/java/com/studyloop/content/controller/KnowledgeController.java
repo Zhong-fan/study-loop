@@ -59,14 +59,12 @@ public class KnowledgeController {
     @Operation(summary = "新增知识点")
     @PostMapping("/{courseId}")
     public Result<Long> create(@PathVariable Long courseId, @RequestBody @Valid KnowledgeRequest request) {
-        UserContext.requireAdmin();
         return Result.ok(knowledgeService.create(courseId, request));
     }
 
     @Operation(summary = "修改知识点")
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable Long id, @RequestBody @Valid KnowledgeRequest request) {
-        UserContext.requireAdmin();
         knowledgeService.update(id, request);
         return Result.ok();
     }
@@ -74,7 +72,6 @@ public class KnowledgeController {
     @Operation(summary = "删除知识点")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
-        UserContext.requireAdmin();
         knowledgeService.delete(id);
         return Result.ok();
     }
@@ -96,7 +93,6 @@ public class KnowledgeController {
     public Result<java.util.Map<String, Object>> extract(@RequestParam Long courseId,
                                                          @RequestParam Long chapterId,
                                                          @RequestParam Long materialId) {
-        UserContext.requireAdmin();
         Long userId = UserContext.requireUserId();
         return Result.ok(extractService.extract(userId, courseId, chapterId, materialId));
     }
@@ -106,7 +102,6 @@ public class KnowledgeController {
     public Result<Long> extractAsync(@RequestParam Long courseId,
                                      @RequestParam Long chapterId,
                                      @RequestParam Long materialId) {
-        UserContext.requireAdmin();
         return Result.ok(taskService.start(UserContext.requireUserId(), courseId, chapterId, materialId));
     }
 

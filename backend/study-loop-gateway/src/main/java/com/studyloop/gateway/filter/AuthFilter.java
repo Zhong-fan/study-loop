@@ -114,11 +114,8 @@ public class AuthFilter implements GlobalFilter, Ordered {
 
     /** 这些外部 AI/考核方案入口会消耗额度或改课程配置，只允许管理员 */
     private boolean requiresAdmin(String path) {
-        return path.startsWith("/api/ai/admin/")
-                || path.equals("/api/ai/generate-drafts")
-                || path.startsWith("/api/ai/extract-")
-                || path.equals("/api/ai/parse-page")
-                || path.endsWith("/assessment/extract");
+        // 仅全局配置和用户管理；普通课程/资料/题目是用户自己的数据，按 user_id 隔离
+        return path.startsWith("/api/ai/admin/") || path.startsWith("/api/admin/");
     }
 
     private Mono<Void> forbidden(ServerWebExchange exchange) {
