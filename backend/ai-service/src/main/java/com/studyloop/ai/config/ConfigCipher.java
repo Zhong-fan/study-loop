@@ -30,10 +30,14 @@ public class ConfigCipher {
     private final SecretKeySpec key;
     private final SecureRandom random = new SecureRandom();
 
-    public ConfigCipher(@Value("${AI_CONFIG_SECRET:}") String secret) {
+    public ConfigCipher(@Value("${AI_CONFIG_SECRET:}") String secret,
+                        @Value("${APP_ENV:prod}") String appEnv) {
+        if ((secret == null || secret.isBlank()) && !"dev".equalsIgnoreCase(appEnv)) {
+            throw new IllegalStateException("AI_CONFIG_SECRET 未配置：非 dev 环境拒绝使用默认加密密钥");
+        }
         String text = (secret == null || secret.isBlank()) ? DEFAULT_SECRET : secret;
         if (secret == null || secret.isBlank()) {
-            LOG.warn("AI_CONFIG_SECRET 未设置，正在使用默认加密密钥；部署前必须覆盖");
+            LOG.warn("AI_CONFIG_SECRET 未设置，dev 环境使用默认加密密钥；部署前必须覆盖");
         }
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));

@@ -21,7 +21,6 @@ import com.studyloop.content.support.KnowledgeNameNormalizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -70,8 +69,9 @@ public class KnowledgeExtractServiceImpl implements KnowledgeExtractService {
     }
 
     @Override
-    @Transactional
     public Map<String, Object> extract(Long userId, Long courseId, Long chapterId, Long materialId) {
+        // 注意：这里故意不加 @Transactional。AI 调用可能几十秒，
+        // 把整段放进事务会占着数据库连接和 evidence 行锁；入库是幂等的，失败可重跑。
         List<MaterialPage> pages = pageMapper.selectList(new LambdaQueryWrapper<MaterialPage>()
                 .eq(MaterialPage::getMaterialId, materialId)
                 .eq(MaterialPage::getUserId, userId)

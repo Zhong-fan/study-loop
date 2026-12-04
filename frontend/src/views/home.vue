@@ -64,6 +64,40 @@
                     <span class="hidden text-sm font-medium text-ink md:block">{{ pageTitle }}</span>
                 </div>
                 <div class="flex items-center gap-2">
+                    <div class="relative">
+                        <button
+                            type="button"
+                            class="relative rounded-md p-1.5 text-ink-muted outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-focus"
+                            aria-label="站内信"
+                            :aria-expanded="noticeOpen"
+                            @click="toggleNotices"
+                        >
+                            <BellIcon class="size-4" />
+                            <span v-if="unread > 0" class="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] leading-4 text-white">
+                                {{ unread > 99 ? '99+' : unread }}
+                            </span>
+                        </button>
+                        <div v-if="noticeOpen" class="absolute right-0 top-9 z-50 w-80 overflow-hidden rounded-xl border border-line bg-surface shadow-xl">
+                            <div class="flex items-center justify-between border-b border-line-soft px-3 py-2.5">
+                                <span class="text-xs font-medium text-ink">消息</span>
+                                <button type="button" class="text-xs text-brand hover:underline" @click="readAll">全部已读</button>
+                            </div>
+                            <p v-if="!notices.length" class="px-3 py-8 text-center text-xs text-ink-muted">暂无消息</p>
+                            <div v-for="item in notices" :key="item.id" class="border-b border-line-soft px-3 py-2.5 last:border-0" :class="item.readAt ? '' : 'bg-brand-soft/40'">
+                                <div class="text-xs font-medium text-ink">{{ item.title }}</div>
+                                <div class="mt-1 text-xs leading-relaxed text-ink-muted">{{ item.content }}</div>
+                            </div>
+                            <button
+                                v-if="notices.length < noticeTotal"
+                                type="button"
+                                class="w-full px-3 py-2 text-xs text-brand hover:bg-surface-2 disabled:opacity-50"
+                                :disabled="noticeLoading"
+                                @click="loadNotices(true)"
+                            >
+                                加载更多（{{ notices.length }}/{{ noticeTotal }}）
+                            </button>
+                        </div>
+                    </div>
                     <RouterLink
                         to="/tools"
                         class="rounded-md px-2 py-1 text-xs text-ink-muted no-underline hover:bg-surface-2 hover:text-ink"
@@ -101,9 +135,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { getNotifications, markNotificationsRead } from '@/api';
 import {
     ArchiveIcon,
     BarChart3Icon,
+    BellIcon,
     BookOpenIcon,
     LayoutDashboardIcon,
     LogOutIcon,
@@ -113,6 +149,42 @@ import {
 
 const route = useRoute();
 const router = useRouter();
+
+const noticeOpen = ref(false);
+const notices = ref<any[]>([]);
+const unread = ref(0);
+const noticePage = ref(1);
+const noticeTotal = ref(0);
+const noticeLoading = ref(false);
+
+const loadNotices = async (append = false) => {
+    noticeLoading.value = true;
+    const target = append ? noticePage.value + 1 : 1;
+    try {
+        const data = await getNotifications(target, 10);
+        notices.value = append ? [...notices.value, ...(data.items || [])] : data.items || [];
+        unread.value = data.unread || 0;
+        noticeTotal.value = data.total || 0;
+        noticePage.value = target;
+    } catch {
+        // 后端不可用时不打断主页面
+    } finally {
+        noticeLoading.value = false;
+    }
+};
+
+const toggleNotices = async () => {
+    noticeOpen.value = !noticeOpen.value;
+    if (noticeOpen.value) {
+        await loadNotices();
+    }
+};
+
+const readAll = async () => {
+    await markNotificationsRead();
+    await loadNotices();
+};
+
 
 const user = computed(() => {
     try {
@@ -155,8 +227,12 @@ const measureNav = () => {
     });
 };
 
-watch(() => route.path, measureNav);
+watch(() => route.path, () => {
+    noticeOpen.value = false;
+    measureNav();
+});
 onMounted(() => {
+    loadNotices();
     measureNav();
     window.addEventListener('resize', measureNav);
 });
