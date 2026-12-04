@@ -74,14 +74,19 @@ public class MaterialParseServiceImpl implements MaterialParseService {
 
     @Override
     public Map<String, Object> parseMaterial(Long userId, Long materialId) {
+        Material material = materialMapper.selectById(materialId);
+        if (material == null || material.getDeleted() == 1 || !userId.equals(material.getUserId())) {
+            // 不暴露“存在但无权访问”，避免枚举他人资料
+            throw new BizException(ErrorCode.NOT_FOUND, "资料不存在");
+        }
+
         List<MaterialPage> pages = pageMapper.selectList(new LambdaQueryWrapper<MaterialPage>()
                 .eq(MaterialPage::getMaterialId, materialId)
                 .eq(MaterialPage::getUserId, userId)
                 .orderByAsc(MaterialPage::getPageNo));
 
         // txt / md：上传时没有文字层，这里先把文件切成页，后面的流程就能复用
-        Material material = materialMapper.selectById(materialId);
-        if (material != null && isPlainText(material.getFileType())
+        if (isPlainText(material.getFileType())
                 && pages.stream().noneMatch(p -> p.getContent() != null && !p.getContent().isBlank())) {
             pages = seedTextPages(userId, material);
         }
