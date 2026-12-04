@@ -35,7 +35,7 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     public Long create(CourseCreateRequest request) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
 
         Course course = new Course();
         course.setUserId(userId);
@@ -80,7 +80,7 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     public PageResult<CourseVO> page(long pageNo, long pageSize, String keyword) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
 
         QueryWrapper<Course> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
@@ -104,7 +104,7 @@ public class CourseServiceImpl implements CourseService {
      * 不存在和不是自己的，都按"不存在"处理，避免别人探测 id。
      */
     private Course findOwnedCourse(Long id) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
 
         Course course = courseMapper.selectById(id);
         if (course == null || course.getDeleted() == 1 || !userId.equals(course.getUserId())) {

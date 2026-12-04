@@ -17,7 +17,21 @@ public class UserInterceptor implements HandlerInterceptor {
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         String userId = request.getHeader("X-User-Id");
         if (userId != null && !userId.isBlank()) {
-            UserContext.set(Long.valueOf(userId), request.getHeader("X-User-Role"));
+            String role = request.getHeader("X-User-Role");
+            Long contentOwner = null;
+            String owner = request.getHeader("X-Content-Owner-Id");
+            // 只有管理员可以携带内容模式；网关已剥离非管理员，这里再兜一层
+            if ("ADMIN".equalsIgnoreCase(role) && owner != null && !owner.isBlank()) {
+                try {
+                    long parsed = Long.parseLong(owner.trim());
+                    if (parsed > 0) {
+                        contentOwner = parsed;
+                    }
+                } catch (NumberFormatException ignored) {
+                    // 非法头按普通请求处理
+                }
+            }
+            UserContext.set(Long.valueOf(userId), role, contentOwner);
         }
         return true;
     }

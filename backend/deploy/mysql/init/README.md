@@ -12,7 +12,7 @@ docker exec cmmr-mysql bash -c "mysql -uroot -p*** --default-character-set=utf8m
 
 ## 幂等性
 
-`14` ~ `18` 已改为幂等脚本：
+`14` ~ `18`、`21` ~ `26` 已改为幂等脚本：
 
 - 建表用 `CREATE TABLE IF NOT EXISTS`
 - 加列/加索引用临时存储过程 `sl_add_column` / `sl_add_index` 判断 `information_schema` 后再执行
@@ -22,6 +22,8 @@ docker exec cmmr-mysql bash -c "mysql -uroot -p*** --default-character-set=utf8m
 因此这五个脚本重复执行不会报错，也不会重置已有状态。
 
 `01` ~ `13` 是建库建表的初始脚本，按全新库设计；对已有库手工执行前请先确认。
+
+`25`、`26` 分别是内容服务/练习服务的 `admin_content_audit` 审计表，管理员内容模式使用；已有库需要执行对应脚本。
 
 ## 权限
 

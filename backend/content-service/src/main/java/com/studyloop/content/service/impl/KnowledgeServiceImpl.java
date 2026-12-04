@@ -67,7 +67,7 @@ public class KnowledgeServiceImpl implements KnowledgeService {
 
     @Override
     public List<KnowledgeVO> listByCourse(Long courseId) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
 
         QueryWrapper<Knowledge> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
@@ -162,7 +162,7 @@ public class KnowledgeServiceImpl implements KnowledgeService {
 
     @Override
     public long countByCourse(Long courseId) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
 
         QueryWrapper<Knowledge> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
@@ -172,7 +172,7 @@ public class KnowledgeServiceImpl implements KnowledgeService {
     }
 
     private Chapter checkChapter(Long chapterId) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
 
         Chapter chapter = chapterMapper.selectById(chapterId);
         if (chapter == null || chapter.getDeleted() == 1 || !userId.equals(chapter.getUserId())) {
@@ -182,7 +182,7 @@ public class KnowledgeServiceImpl implements KnowledgeService {
     }
 
     private Knowledge findOwned(Long id) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
 
         Knowledge knowledge = knowledgeMapper.selectById(id);
         if (knowledge == null || !Long.valueOf(0L).equals(knowledge.getDeleted()) || !userId.equals(knowledge.getUserId())) {
@@ -207,7 +207,7 @@ public class KnowledgeServiceImpl implements KnowledgeService {
     public List<KnowledgeEvidenceVO> evidenceByCourse(Long courseId) {
         List<Knowledge> list = knowledgeMapper.selectList(new QueryWrapper<Knowledge>()
                 .eq("course_id", courseId)
-                .eq("user_id", UserContext.requireUserId())
+                .eq("user_id", UserContext.requireContentOwnerId())
                 .eq("deleted", 0));
         List<Long> ids = list.stream().map(Knowledge::getId).toList();
         if (ids.isEmpty()) {
@@ -232,7 +232,7 @@ public class KnowledgeServiceImpl implements KnowledgeService {
     public List<WeightedKnowledgeVO> weightedByCourse(Long courseId) {
         List<Knowledge> list = knowledgeMapper.selectList(new QueryWrapper<Knowledge>()
                 .eq("course_id", courseId)
-                .eq("user_id", UserContext.requireUserId())
+                .eq("user_id", UserContext.requireContentOwnerId())
                 .eq("deleted", 0));
 
         // 一次查出所有知识点的证据，避免按知识点逐条查（N+1）

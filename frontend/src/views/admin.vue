@@ -76,6 +76,7 @@
                             </td>
                             <td class="px-3 py-3 text-xs text-ink-muted">{{ row.createdAt }}</td>
                             <td class="px-3 py-3">
+                                <button v-if="row.role !== 'ADMIN' && row.deleted === 0" type="button" class="mr-2 text-xs text-brand hover:underline" @click="enterContent(row)">进入内容空间</button>
                                 <button v-if="row.role !== 'ADMIN'" type="button" class="text-xs hover:underline" :class="row.deleted === 0 ? 'text-danger' : 'text-brand'" @click="toggle(row)">
                                     {{ row.deleted === 0 ? '禁用' : '启用' }}
                                 </button>
@@ -94,9 +95,11 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { getAiConfig, getUsers, saveAiConfig, setUserStatus, testAiConfig } from '@/api';
 
+const router = useRouter();
 const users = ref<any[]>([]);
 
 const modelOptions = [
@@ -156,6 +159,12 @@ const load = async () => {
         return;
     }
     users.value = await getUsers();
+};
+
+const enterContent = (row: any) => {
+    localStorage.setItem('contentOwnerId', String(row.id));
+    localStorage.setItem('contentOwnerName', row.nickname || row.username);
+    router.push('/courses');
 };
 
 const toggle = async (row: any) => {

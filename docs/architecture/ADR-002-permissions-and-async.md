@@ -36,7 +36,7 @@
 - 网关只允许 `ADMIN` 携带该头；非管理员携带一律剥离；该头不能用于登录/注册/用户管理接口；
 - 服务端计算 `effectiveOwnerId = admin ? headerOwner : currentUser`，内容读写都按 effectiveOwnerId 归属；
 - 目标用户不存在/已删除时拒绝；
-- 每次管理员跨用户读写写 `admin_content_audit`（actor_id、owner_id、action、resource、resource_id、result、created_at）；
+- 每次管理员跨用户写操作写 `admin_content_audit`（actor_id、owner_id、method、path、status、created_at）；内容服务和练习服务各自持有同结构的审计表，不跨库写；
 - 管理员不读取密码、token、AI Key；这些不属于内容。
 
 权限矩阵（业务接口）：
@@ -47,7 +47,7 @@
 | 资料上传、删除、解析 | ✅ | ✅ | ✅ |
 | 知识点 CRUD、抽取 | ✅ | ✅ | ✅ |
 | 题目 CRUD、AI 生成、审核 | ✅ | ✅ | ✅ |
-| 组卷、交卷、作答、复习 | ✅ | ✅ | 只读查看，不代答 |
+| 组卷、交卷、作答、复习 | ✅ | ✅ | 只读查看（暂未实现），不代答 |
 | 用户列表、禁用/启用 | ❌ | ✅ | — |
 | AI 全局配置 | ❌ | ✅ | — |
 
@@ -63,9 +63,9 @@
 
 - `UserContext` 保存 `userId`、`role`、`contentOwnerId`；
 - `contentOwnerId` 只能由边缘网关根据可信 `X-Content-Owner-Id` 设置，服务端不再从请求体读取；
-- 内容服务使用 `requireContentOwnerId()` 做数据归属；practice/quiz/review 仍使用 `requireUserId()`，**内容模式下不允许代答/代考**；
+- content-service 的课程/资料/知识点/真题/考核方案，以及 practice-service 的题库 CRUD 使用 `requireContentOwnerId()`；quiz/review/交卷仍使用 `requireUserId()`，**内容模式下不允许代答/代考**；
 - 跨服务 Feign 调用必须显式传 ownerId（或由可信请求头拦截器复制），不能依赖 ThreadLocal 自动跨线程传播；
-- `admin_content_audit` 归 content-service 所有（记录 actor_id/owner_id/action/resource/resource_id/result/created_at）；用户管理审计归 user-service；
+- content-service 与 practice-service 各自持有 `admin_content_audit`（同结构：actor_id/owner_id/method/path/status/created_at）；用户管理审计归 user-service；
 - 管理员内容模式的读接口可以跨用户，写接口必须写审计；普通用户请求即使伪造该头也会被网关剥离。
 
 ### 2.2 Token 与撤销
@@ -149,6 +149,19 @@ PENDING -> RUNNING -> SUCCESS
 - 前端 `vue-tsc` + build；
 - 权限矩阵测试和迁移测试通过；
 - E2E 至少 nightly 或 PR 标签触发；未进 CI 前，PR 模板要求贴本地 17/17 证据。
+
+## 2.7 当前实现进度（2026-12-04）
+
+| 项 | 状态 |
+|---|---|
+| `UserContext` 区分 actor / contentOwner，网关透传并剥离非管理员头 | ✅ |
+| 课程/章节/资料/知识点/真题/考核方案按 contentOwner 归属 | ✅ |
+| 题库 CRUD/生成/导入/审核按 contentOwner 归属 | ✅ |
+| 内容/练习服务内容模式审计表 | ✅ |
+| 管理员内容模式前端入口、横幅、退出 | ✅ |
+| 内容模式组卷/交卷/复习只读 | ⏳ 未实现；当前仍用管理员自己的数据 |
+| 目标 owner 存在性/禁用校验 | ⏳ 未实现（当前只校验数字） |
+| 权限矩阵集成测试 | ⏳ 未实现（仅有 UserContext/UserInterceptor 单测） |
 
 ## 3. 后果
 

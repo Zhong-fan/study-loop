@@ -93,7 +93,7 @@ public class KnowledgeController {
     public Result<java.util.Map<String, Object>> extract(@RequestParam Long courseId,
                                                          @RequestParam Long chapterId,
                                                          @RequestParam Long materialId) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
         return Result.ok(extractService.extract(userId, courseId, chapterId, materialId));
     }
 
@@ -102,12 +102,12 @@ public class KnowledgeController {
     public Result<Long> extractAsync(@RequestParam Long courseId,
                                      @RequestParam Long chapterId,
                                      @RequestParam Long materialId) {
-        return Result.ok(taskService.start(UserContext.requireUserId(), courseId, chapterId, materialId));
+        return Result.ok(taskService.start(UserContext.requireContentOwnerId(), courseId, chapterId, materialId));
     }
 
     @Operation(summary = "查询知识点抽取任务状态")
     @GetMapping("/tasks/{id}")
     public Result<java.util.Map<String, Object>> task(@PathVariable Long id) {
-        return Result.ok(taskService.get(UserContext.requireUserId(), id));
+        return Result.ok(taskService.get(UserContext.requireContentOwnerId(), id));
     }
 }

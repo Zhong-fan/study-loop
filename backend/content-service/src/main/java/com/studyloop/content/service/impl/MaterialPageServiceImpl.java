@@ -199,7 +199,7 @@ public class MaterialPageServiceImpl implements MaterialPageService {
     }
 
     private Material checkMaterial(Long materialId) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
 
         Material material = materialMapper.selectById(materialId);
         if (material == null || material.getDeleted() == 1 || !userId.equals(material.getUserId())) {
