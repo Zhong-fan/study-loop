@@ -84,9 +84,9 @@ public class KnowledgeExtractServiceImpl implements KnowledgeExtractService {
             throw new BizException(ErrorCode.SYSTEM_ERROR, "没有已解析的页面，请先执行页面解析");
         }
 
-        // 同一份资料重复抽取：用新证据覆盖旧的，避免 AI 改写句子导致证据翻倍。
-        // 但必须等真的抽到内容再删——AI 返回空时不能把旧证据清空。
-        boolean[] evidenceCleaned = {false};
+        // 同一份资料重复抽取：只清掉本次命中的知识点的旧证据，
+        // 不能按 material_id 全删，否则 AI 本次少返/改名会让其它知识点证据永久丢失。
+        Set<Long> clearedKnowledge = new HashSet<>();
 
         // 归一化键 → 已有知识点；别名也进同一张索引
         Map<String, Knowledge> keyIndex = new HashMap<>();
@@ -184,21 +184,16 @@ public class KnowledgeExtractServiceImpl implements KnowledgeExtractService {
                 if (matched != null) {
                     // 同一个知识点再次出现：不建新记录，把证据累加上去
                     duplicates++;
-                    if (!evidenceCleaned[0]) {
+                    if (clearedKnowledge.add(matched.getId())) {
                         evidenceMapper.delete(new QueryWrapper<KnowledgeEvidence>()
-                                .eq("material_id", materialId));
-                        evidenceCleaned[0] = true;
+                                .eq("material_id", materialId)
+                                .eq("knowledge_id", matched.getId()));
                     }
                     evidenceCount += saveEvidence(matched.getId(), materialId, node);
                     saveAliases(matched.getId(), node, keyIndex, matched);
                     continue;
                 }
 
-                if (!evidenceCleaned[0]) {
-                    evidenceMapper.delete(new QueryWrapper<KnowledgeEvidence>()
-                            .eq("material_id", materialId));
-                    evidenceCleaned[0] = true;
-                }
                 Knowledge knowledge = buildKnowledge(userId, courseId, chapterId, materialId, node, name);
                 knowledge.setNameKey(key);
                 knowledgeMapper.insert(knowledge);

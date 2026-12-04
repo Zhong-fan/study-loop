@@ -12,7 +12,7 @@ spring:
       max-request-size: 60MB
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://127.0.0.1:3306/study_course?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    url: jdbc:mysql://127.0.0.1:${MYSQL_PORT:3307}/study_course?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
     username: root
     password: root123456
   cloud:
@@ -38,7 +38,7 @@ knife4j:
 app:
   internal:
     enabled: true
-    token: ${INTERNAL_TOKEN:dev-internal-token}
+    token: ${INTERNAL_TOKEN}
   # 存储方式：local 存本地磁盘；minio 存对象存储
   storage: local
   # 上传文件的落盘目录，相对服务启动目录

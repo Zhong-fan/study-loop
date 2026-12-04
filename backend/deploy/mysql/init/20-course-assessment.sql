@@ -1,3 +1,5 @@
+USE study_course;
+
 -- 课程考核方案：从课件抽取的期末成绩构成，抽不到时落默认方案
 CREATE TABLE IF NOT EXISTS course_assessment (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,

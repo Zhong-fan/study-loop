@@ -7,6 +7,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 /**
  * 内部调用校验：只有网关或兄弟服务带着约定的 token 才能访问。
@@ -39,7 +41,10 @@ public class InternalTokenFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
         String actual = request.getHeader(HEADER);
-        if (expected == null || expected.isBlank() || expected.equals(actual)) {
+        boolean ok = expected != null && !expected.isBlank() && actual != null
+                && MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+                actual.getBytes(StandardCharsets.UTF_8));
+        if (ok) {
             chain.doFilter(request, response);
             return;
         }

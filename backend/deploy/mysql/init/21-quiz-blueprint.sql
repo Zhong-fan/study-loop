@@ -1,3 +1,5 @@
+USE study_review;
+
 -- 模拟卷蓝图：题型分布、每题分值、总分、时长
 ALTER TABLE quiz
     ADD COLUMN total_score DOUBLE NULL COMMENT '卷面总分' AFTER question_count,

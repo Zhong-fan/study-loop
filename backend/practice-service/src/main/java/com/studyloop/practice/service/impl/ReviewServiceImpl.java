@@ -334,8 +334,8 @@ public class ReviewServiceImpl implements ReviewService {
     public Map<String, Object> aiGrade(Long questionId, String answer) {
         Question question = findOwned(questionId);
         String type = question.getType() == null ? "" : question.getType().toUpperCase();
-        if (!"SHORT".equals(type) && !"COMPOSITE".equals(type)) {
-            throw new BizException(ErrorCode.PARAM_ERROR, "只有简答/综合题支持 AI 判分");
+        if (!"SHORT".equals(type) && !"COMPOSITE".equals(type) && !"SUBJECTIVE".equals(type)) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "只有简答/主观/综合题支持 AI 判分");
         }
         if (answer == null || answer.isBlank()) {
             throw new BizException(ErrorCode.PARAM_ERROR, "请先填写学生作答");

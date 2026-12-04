@@ -128,3 +128,15 @@
     transition: none !important;
   }
 }
+
+
+/* 390px：Element 弹窗/抽屉默认固定宽，会把内容裁到屏幕外 */
+@media (max-width: 640px) {
+  .el-dialog {
+    width: calc(100% - 24px) !important;
+    margin: 12px auto !important;
+  }
+  .el-drawer {
+    width: 100% !important;
+  }
+}

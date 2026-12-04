@@ -7,7 +7,7 @@ spring:
     name: user-service
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://127.0.0.1:3306/study_auth?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    url: jdbc:mysql://127.0.0.1:${MYSQL_PORT:3307}/study_auth?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
     username: root
     password: root123456
   cloud:
@@ -24,7 +24,7 @@ mybatis-plus:
 app:
   internal:
     enabled: true
-    token: ${INTERNAL_TOKEN:dev-internal-token}
+    token: ${INTERNAL_TOKEN}
   admin:
     username: ${ADMIN_USERNAME:admin}
     password: ${ADMIN_PASSWORD:123456}

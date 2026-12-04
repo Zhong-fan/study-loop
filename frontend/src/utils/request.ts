@@ -44,6 +44,9 @@ service.interceptors.response.use(
         if (error.response?.status === 401) {
             localStorage.removeItem('token');
             window.location.hash = '#/login';
+        } else if (error.response?.status === 403) {
+            const data: any = error.response.data;
+            ElMessage.error(data?.message || '没有权限执行这个操作');
         } else {
             ElMessage.error('网络异常，请确认后端已启动');
         }
