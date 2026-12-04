@@ -11,11 +11,15 @@ import com.studyloop.content.client.AiKnowledgeClient;
 import com.studyloop.content.entity.Knowledge;
 import com.studyloop.content.entity.KnowledgeEvidence;
 import com.studyloop.content.entity.KnowledgeAlias;
+import com.studyloop.content.entity.Chapter;
+import com.studyloop.content.entity.Material;
 import com.studyloop.content.entity.MaterialPage;
 import com.studyloop.content.mapper.KnowledgeEvidenceMapper;
 import com.studyloop.content.mapper.KnowledgeAliasMapper;
 import com.studyloop.content.mapper.KnowledgeMapper;
 import com.studyloop.content.mapper.MaterialPageMapper;
+import com.studyloop.content.mapper.MaterialMapper;
+import com.studyloop.content.mapper.ChapterMapper;
 import com.studyloop.content.service.KnowledgeExtractService;
 import com.studyloop.content.support.KnowledgeNameNormalizer;
 import org.slf4j.Logger;
@@ -51,16 +55,21 @@ public class KnowledgeExtractServiceImpl implements KnowledgeExtractService {
     private static final int AI_THREADS = 4;
 
     private final MaterialPageMapper pageMapper;
+    private final MaterialMapper materialMapper;
+    private final ChapterMapper chapterMapper;
     private final KnowledgeMapper knowledgeMapper;
     private final KnowledgeEvidenceMapper evidenceMapper;
     private final KnowledgeAliasMapper aliasMapper;
     private final AiKnowledgeClient aiClient;
     private final ObjectMapper objectMapper;
 
-    public KnowledgeExtractServiceImpl(MaterialPageMapper pageMapper, KnowledgeMapper knowledgeMapper,
+    public KnowledgeExtractServiceImpl(MaterialPageMapper pageMapper, MaterialMapper materialMapper,
+                                       ChapterMapper chapterMapper, KnowledgeMapper knowledgeMapper,
                                        KnowledgeEvidenceMapper evidenceMapper, KnowledgeAliasMapper aliasMapper, AiKnowledgeClient aiClient,
                                        ObjectMapper objectMapper) {
         this.pageMapper = pageMapper;
+        this.materialMapper = materialMapper;
+        this.chapterMapper = chapterMapper;
         this.knowledgeMapper = knowledgeMapper;
         this.evidenceMapper = evidenceMapper;
         this.aliasMapper = aliasMapper;
@@ -72,6 +81,15 @@ public class KnowledgeExtractServiceImpl implements KnowledgeExtractService {
     public Map<String, Object> extract(Long userId, Long courseId, Long chapterId, Long materialId) {
         // 注意：这里故意不加 @Transactional。AI 调用可能几十秒，
         // 把整段放进事务会占着数据库连接和 evidence 行锁；入库是幂等的，失败可重跑。
+        Material material = materialMapper.selectById(materialId);
+        Chapter chapter = chapterMapper.selectById(chapterId);
+        if (material == null || material.getDeleted() == 1 || !userId.equals(material.getUserId())
+                || !courseId.equals(material.getCourseId())
+                || chapter == null || chapter.getDeleted() == 1 || !userId.equals(chapter.getUserId())
+                || !courseId.equals(chapter.getCourseId())) {
+            throw new BizException(ErrorCode.NOT_FOUND, "资料、章节或课程归属不正确");
+        }
+
         List<MaterialPage> pages = pageMapper.selectList(new LambdaQueryWrapper<MaterialPage>()
                 .eq(MaterialPage::getMaterialId, materialId)
                 .eq(MaterialPage::getUserId, userId)
