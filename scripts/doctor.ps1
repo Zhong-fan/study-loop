@@ -49,15 +49,28 @@ foreach ($item in $ports) {
     Add-Result "端口 $($item.p) / $($item.name)" $(if ($ok) { "PASS" } else { "FAIL" }) "双击 runtime\start-all.vbs（前端用 start-web.vbs）"
 }
 
-# 3. 容器
-foreach ($c in @("cmmr-mysql", "cmmr-nacos")) {
-    $state = (docker inspect -f "{{.State.Status}}" $c 2>$null)
-    Add-Result "容器 $c" $(if ($state -eq "running") { "PASS" } else { "FAIL" }) "docker start $c"
+# 3. 容器：兼容 compose 的 study-loop-* 与历史 cmmr-* 命名
+$containers = @(
+    @{ label = "mysql"; candidates = @("study-loop-mysql", "cmmr-mysql") },
+    @{ label = "nacos"; candidates = @("study-loop-nacos", "cmmr-nacos") },
+    @{ label = "redis"; candidates = @("study-loop-redis", "cmmr-redis") }
+)
+foreach ($group in $containers) {
+    $found = $null
+    foreach ($name in $group.candidates) {
+        $state = (docker inspect -f "{{.State.Status}}" $name 2>$null)
+        if ($state) { $found = @{ name = $name; state = $state }; break }
+    }
+    if ($found -and $found.state -eq "running") {
+        Add-Result "容器 $($group.label)" "PASS" $found.name
+    } else {
+        Add-Result "容器 $($group.label)" "FAIL" "docker compose -f backend/deploy/docker-compose.yml up -d，或 docker start <容器名>"
+    }
 }
 
 # 4. AI
 $envFile = Join-Path $repo ".env"
-$token = "dev-internal-token"
+$token = ""
 if (Test-Path $envFile) {
     Get-Content $envFile -Encoding UTF8 | Where-Object { $_ -match "^\s*INTERNAL_TOKEN\s*=" } | ForEach-Object {
         $token = ($_ -split "=", 2)[1].Trim()
