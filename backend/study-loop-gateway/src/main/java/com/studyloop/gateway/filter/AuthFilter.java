@@ -49,7 +49,8 @@ public class AuthFilter implements GlobalFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String path = exchange.getRequest().getURI().getPath();
         if (WHITE_LIST.contains(path)) {
-            return chain.filter(exchange);
+            // 登录/注册也要拿到真实来源 IP，否则锁定会退化成全局按用户名锁
+            return chain.filter(exchange.mutate().request(withClientIp(exchange)).build());
         }
 
         String authorization = exchange.getRequest().getHeaders().getFirst("Authorization");
@@ -67,18 +68,10 @@ public class AuthFilter implements GlobalFilter, Ordered {
         }
 
         // 先移除客户端伪造的头，再写入网关注入的可信值
-        String clientIp = exchange.getRequest().getRemoteAddress() == null
-                ? "unknown"
-                : exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
-        ServerHttpRequest newRequest = exchange.getRequest()
-                .mutate()
-                .headers(headers -> {
-                    headers.remove("X-User-Role");
-                    headers.remove("X-Forwarded-For");
-                })
+        ServerHttpRequest base = withClientIp(exchange);
+        ServerHttpRequest newRequest = base.mutate()
                 .header("X-User-Id", String.valueOf(claims.userId()))
                 .header("X-User-Role", claims.role())
-                .header("X-Forwarded-For", clientIp)
                 .build();
 
         return chain.filter(exchange.mutate().request(newRequest).build());
@@ -126,6 +119,20 @@ public class AuthFilter implements GlobalFilter, Ordered {
         DataBuffer buffer = response.bufferFactory()
                 .wrap(body.getBytes(StandardCharsets.UTF_8));
         return response.writeWith(Mono.just(buffer));
+    }
+
+    private ServerHttpRequest withClientIp(ServerWebExchange exchange) {
+        String clientIp = exchange.getRequest().getRemoteAddress() == null
+                ? "unknown"
+                : exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
+        return exchange.getRequest().mutate()
+                .headers(headers -> {
+                    headers.remove("X-User-Id");
+                    headers.remove("X-User-Role");
+                    headers.remove("X-Forwarded-For");
+                })
+                .header("X-Forwarded-For", clientIp)
+                .build();
     }
 
     private Mono<Void> reject(ServerWebExchange exchange) {
