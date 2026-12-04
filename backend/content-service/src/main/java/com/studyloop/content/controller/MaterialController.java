@@ -146,7 +146,7 @@ public class MaterialController {
     @Operation(summary = "页面解析：逐页交给大模型，产出结构化内容与强调信号")
     @PostMapping("/{id}/parse")
     public Result<Map<String, Object>> parse(@PathVariable Long id) {
-        Long userId = com.studyloop.common.context.UserContext.requireUserId();
+        Long userId = com.studyloop.common.context.UserContext.requireContentOwnerId();
         return Result.ok(parseService.parseMaterial(userId, id));
     }
 }

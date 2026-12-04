@@ -67,12 +67,18 @@ public class AuthFilter implements GlobalFilter, Ordered {
             return forbidden(exchange);
         }
 
-        // 先移除客户端伪造的头，再写入网关注入的可信值
+        // 先读原始头，再构建去掉伪造头的请求；withClientIp 会清空原请求的该头
+        String contentOwner = exchange.getRequest().getHeaders().getFirst("X-Content-Owner-Id");
         ServerHttpRequest base = withClientIp(exchange);
-        ServerHttpRequest newRequest = base.mutate()
+        ServerHttpRequest.Builder builder = base.mutate()
                 .header("X-User-Id", String.valueOf(claims.userId()))
-                .header("X-User-Role", claims.role())
-                .build();
+                .header("X-User-Role", claims.role());
+        if ("ADMIN".equalsIgnoreCase(claims.role()) && isValidOwner(contentOwner)) {
+            builder.header("X-Content-Owner-Id", contentOwner.trim());
+        } else {
+            builder.headers(headers -> headers.remove("X-Content-Owner-Id"));
+        }
+        ServerHttpRequest newRequest = builder.build();
 
         return chain.filter(exchange.mutate().request(newRequest).build());
     }
@@ -121,6 +127,17 @@ public class AuthFilter implements GlobalFilter, Ordered {
         return response.writeWith(Mono.just(buffer));
     }
 
+    private boolean isValidOwner(String value) {
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        try {
+            return Long.parseLong(value.trim()) > 0;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
     private ServerHttpRequest withClientIp(ServerWebExchange exchange) {
         String clientIp = exchange.getRequest().getRemoteAddress() == null
                 ? "unknown"
@@ -129,6 +146,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
                 .headers(headers -> {
                     headers.remove("X-User-Id");
                     headers.remove("X-User-Role");
+                    headers.remove("X-Content-Owner-Id");
                     headers.remove("X-Forwarded-For");
                 })
                 .header("X-Forwarded-For", clientIp)

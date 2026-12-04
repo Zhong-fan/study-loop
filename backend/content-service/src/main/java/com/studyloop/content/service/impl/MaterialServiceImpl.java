@@ -146,7 +146,7 @@ public class MaterialServiceImpl implements MaterialService {
     }
 
     private Course checkCourse(Long courseId) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
 
         Course course = courseMapper.selectById(courseId);
         if (course == null || course.getDeleted() == 1 || !userId.equals(course.getUserId())) {
@@ -179,7 +179,7 @@ public class MaterialServiceImpl implements MaterialService {
     }
 
     private Material findOwnedMaterial(Long id) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
 
         Material material = materialMapper.selectById(id);
         if (material == null || material.getDeleted() == 1 || !userId.equals(material.getUserId())) {

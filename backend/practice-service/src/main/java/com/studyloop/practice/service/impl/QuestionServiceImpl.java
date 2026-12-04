@@ -55,7 +55,7 @@ public class QuestionServiceImpl implements QuestionService {
     @Override
     @Transactional
     public Long create(QuestionCreateRequest request) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
         validateForSave(request);
         ensureStemUnique(userId, request.getCourseId(), request.getStem(), null);
 
@@ -172,7 +172,7 @@ public class QuestionServiceImpl implements QuestionService {
 
     @Override
     public PageResult<QuestionVO> page(long pageNo, long pageSize, Long courseId, String type, Integer status) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
 
         QueryWrapper<Question> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
@@ -253,7 +253,7 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     private Question findOwnedQuestion(Long id) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
 
         Question question = questionMapper.selectById(id);
         if (question == null || question.getDeleted() == 1 || !userId.equals(question.getUserId())) {

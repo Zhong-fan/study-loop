@@ -17,6 +17,11 @@ service.interceptors.request.use(config => {
     if (token) {
         config.headers.Authorization = `Bearer ${token}`;
     }
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const contentOwner = localStorage.getItem('contentOwnerId');
+    if (user.role === 'ADMIN' && contentOwner) {
+        config.headers['X-Content-Owner-Id'] = contentOwner;
+    }
     return config;
 });
 

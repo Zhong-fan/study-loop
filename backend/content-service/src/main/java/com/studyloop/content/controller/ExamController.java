@@ -32,37 +32,37 @@ public class ExamController {
     @Operation(summary = "我的试卷列表")
     @GetMapping
     public Result<List<Map<String, Object>>> list(@RequestParam(required = false) Long courseId) {
-        return Result.ok(examService.list(UserContext.requireUserId(), courseId));
+        return Result.ok(examService.list(UserContext.requireContentOwnerId(), courseId));
     }
 
     @Operation(summary = "新建试卷")
     @PostMapping
     public Result<Long> create(@RequestBody ExamCreateRequest request) {
-        return Result.ok(examService.create(UserContext.requireUserId(), request));
+        return Result.ok(examService.create(UserContext.requireContentOwnerId(), request));
     }
 
     @Operation(summary = "删除试卷")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
-        examService.delete(UserContext.requireUserId(), id);
+        examService.delete(UserContext.requireContentOwnerId(), id);
         return Result.ok();
     }
 
     @Operation(summary = "从资料抽题导入")
     @PostMapping("/{id}/import")
     public Result<Map<String, Object>> importItems(@PathVariable Long id, @RequestParam Long materialId) {
-        return Result.ok(examService.importItems(UserContext.requireUserId(), id, materialId));
+        return Result.ok(examService.importItems(UserContext.requireContentOwnerId(), id, materialId));
     }
 
     @Operation(summary = "知识点分布")
     @GetMapping("/{id}/distribution")
     public Result<Map<String, Object>> distribution(@PathVariable Long id) {
-        return Result.ok(examService.distribution(UserContext.requireUserId(), id));
+        return Result.ok(examService.distribution(UserContext.requireContentOwnerId(), id));
     }
 
     @Operation(summary = "真题频次（给预测模型用）")
     @GetMapping("/weighted")
     public Result<List<Map<String, Object>>> weighted(@RequestParam Long courseId) {
-        return Result.ok(examService.weighted(UserContext.requireUserId(), courseId));
+        return Result.ok(examService.weighted(UserContext.requireContentOwnerId(), courseId));
     }
 }

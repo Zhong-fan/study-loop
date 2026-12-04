@@ -86,7 +86,7 @@ public class CourseAssessmentService {
     @Transactional
     public Map<String, Object> extract(Long courseId, Long materialId) {
         checkCourse(courseId);
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
 
         List<MaterialPage> pages = pageMapper.selectList(new LambdaQueryWrapper<MaterialPage>()
                 .eq(MaterialPage::getMaterialId, materialId)
@@ -191,7 +191,7 @@ public class CourseAssessmentService {
     }
 
     private Course checkCourse(Long courseId) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
         Course course = courseMapper.selectById(courseId);
         if (course == null || Integer.valueOf(1).equals(course.getDeleted()) || !userId.equals(course.getUserId())) {
             throw new BizException(ErrorCode.NOT_FOUND, "课程不存在");

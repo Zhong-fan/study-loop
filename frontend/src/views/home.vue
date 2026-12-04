@@ -110,6 +110,11 @@
                 </div>
             </header>
 
+            <div v-if="contentOwnerName" class="flex items-center justify-between gap-3 border-b border-warn/30 bg-warn-soft px-4 py-2 text-xs text-warn">
+                <span>正在以学员「{{ contentOwnerName }}」的内容空间操作；写操作会记入管理员审计。</span>
+                <button type="button" class="shrink-0 rounded border border-warn/30 px-2 py-1 hover:bg-surface" @click="exitContentMode">退出内容模式</button>
+            </div>
+
             <main id="main-content" tabindex="-1" class="min-h-0 flex-1 overflow-y-auto p-4 pb-24 outline-none md:p-5 md:pb-5">
                 <router-view />
             </main>
@@ -149,6 +154,19 @@ import {
 
 const route = useRoute();
 const router = useRouter();
+const contentOwnerName = ref('');
+
+const syncContentOwner = () => {
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    contentOwnerName.value = user.role === 'ADMIN' ? (localStorage.getItem('contentOwnerName') || '') : '';
+};
+
+const exitContentMode = () => {
+    localStorage.removeItem('contentOwnerId');
+    localStorage.removeItem('contentOwnerName');
+    contentOwnerName.value = '';
+    router.push('/admin');
+};
 
 const noticeOpen = ref(false);
 const notices = ref<any[]>([]);
@@ -228,10 +246,12 @@ const measureNav = () => {
 };
 
 watch(() => route.path, () => {
+    syncContentOwner();
     noticeOpen.value = false;
     measureNav();
 });
 onMounted(() => {
+    syncContentOwner();
     loadNotices();
     measureNav();
     window.addEventListener('resize', measureNav);

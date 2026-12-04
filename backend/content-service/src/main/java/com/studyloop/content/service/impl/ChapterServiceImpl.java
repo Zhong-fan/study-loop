@@ -96,7 +96,7 @@ public class ChapterServiceImpl implements ChapterService {
 
     /** 确认课程存在且属于当前用户，返回课程本身 */
     private Course checkCourse(Long courseId) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
 
         Course course = courseMapper.selectById(courseId);
         if (course == null || course.getDeleted() == 1 || !userId.equals(course.getUserId())) {
@@ -106,7 +106,7 @@ public class ChapterServiceImpl implements ChapterService {
     }
 
     private Chapter findOwnedChapter(Long id) {
-        Long userId = UserContext.requireUserId();
+        Long userId = UserContext.requireContentOwnerId();
 
         Chapter chapter = chapterMapper.selectById(id);
         if (chapter == null || chapter.getDeleted() == 1 || !userId.equals(chapter.getUserId())) {

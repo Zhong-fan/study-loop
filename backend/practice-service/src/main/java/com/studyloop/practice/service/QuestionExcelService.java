@@ -154,7 +154,7 @@ public class QuestionExcelService {
     public void exportExcel(Long courseId, String type, Integer status, OutputStream outputStream) {
         QueryWrapper<Question> wrapper = new QueryWrapper<>();
         wrapper.eq("deleted", 0);
-        wrapper.eq("user_id", com.studyloop.common.context.UserContext.requireUserId());
+        wrapper.eq("user_id", com.studyloop.common.context.UserContext.requireContentOwnerId());
         if (courseId != null) {
             wrapper.eq("course_id", courseId);
         }

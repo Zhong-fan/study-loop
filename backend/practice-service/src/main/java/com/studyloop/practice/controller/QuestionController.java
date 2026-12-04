@@ -57,7 +57,7 @@ public class QuestionController {
     @PostMapping("/generate")
     public Result<java.util.Map<String, Object>> generate(@RequestParam Long courseId,
                                                           @RequestParam(defaultValue = "2") int limit) {
-        return Result.ok(generateService.generate(UserContext.requireUserId(), courseId, limit));
+        return Result.ok(generateService.generate(UserContext.requireContentOwnerId(), courseId, limit));
     }
 
     @Operation(summary = "把 AI 草稿存入题库（含知识点关联与评分点）")
@@ -65,7 +65,7 @@ public class QuestionController {
     public Result<java.util.List<Long>> saveDrafts(@RequestParam Long courseId,
                                                    @RequestParam(required = false) Long chapterId,
                                                    @RequestBody java.util.List<QuestionDraftRequest> drafts) {
-        return Result.ok(draftService.save(UserContext.requireUserId(), courseId, chapterId, drafts));
+        return Result.ok(draftService.save(UserContext.requireContentOwnerId(), courseId, chapterId, drafts));
     }
 
     @Operation(summary = "Excel 导入题目（默认整批失败回滚，skipInvalid=true 时跳过错误行）")
