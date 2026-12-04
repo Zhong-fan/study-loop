@@ -38,14 +38,12 @@ public class ExamController {
     @Operation(summary = "新建试卷")
     @PostMapping
     public Result<Long> create(@RequestBody ExamCreateRequest request) {
-        UserContext.requireAdmin();
         return Result.ok(examService.create(UserContext.requireUserId(), request));
     }
 
     @Operation(summary = "删除试卷")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
-        UserContext.requireAdmin();
         examService.delete(UserContext.requireUserId(), id);
         return Result.ok();
     }
@@ -53,7 +51,6 @@ public class ExamController {
     @Operation(summary = "从资料抽题导入")
     @PostMapping("/{id}/import")
     public Result<Map<String, Object>> importItems(@PathVariable Long id, @RequestParam Long materialId) {
-        UserContext.requireAdmin();
         return Result.ok(examService.importItems(UserContext.requireUserId(), id, materialId));
     }
 

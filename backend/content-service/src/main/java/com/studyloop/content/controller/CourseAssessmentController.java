@@ -35,7 +35,6 @@ public class CourseAssessmentController {
     @PostMapping("/{courseId}/assessment/extract")
     public Result<Map<String, Object>> extract(@PathVariable Long courseId,
                                                @RequestParam Long materialId) {
-        UserContext.requireAdmin();
         return Result.ok(assessmentService.extract(courseId, materialId));
     }
 }
