@@ -62,4 +62,11 @@ Get-ChildItem (Join-Path $runtime "*.jar") |
     Select-Object Name, @{ n = "MB"; e = { [math]::Round($_.Length / 1MB, 1) } }, LastWriteTime |
     Format-Table -AutoSize
 
-Write-Host "完成：jar 已同步到 $runtime"
+# 启动脚本纳入版本库，构建时同步到 runtime，避免新 clone 缺脚本
+$launchers = Join-Path $scripts "launchers"
+if (Test-Path $launchers) {
+    Copy-Item (Join-Path $launchers "*.ps1") $runtime -Force
+    Copy-Item (Join-Path $launchers "*.vbs") $runtime -Force
+}
+
+Write-Host "完成：jar 和启动脚本已同步到 $runtime"

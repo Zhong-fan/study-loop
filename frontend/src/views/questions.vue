@@ -12,7 +12,7 @@
             <el-button @click="openImport">导入</el-button>
             <el-button @click="exportAll">导出</el-button>
             <el-button :loading="generating" @click="generate">AI 生成</el-button>
-            <el-button type="primary" @click="openCreate">新建题目</el-button>
+            <el-button type="primary" @click="openCreate()">新建题目</el-button>
         </div>
 
         <div class="overflow-hidden rounded-xl border border-line bg-surface">
@@ -37,6 +37,11 @@
                                 <span class="rounded-full bg-brand-soft px-2 py-0.5 text-xs text-ink-blue">{{ typeText(row.type) }}</span>
                             </td>
                             <td class="px-3 py-3 text-xs text-ink-muted">
+                                <SourceTag :type="row.materialId ? 'PPT' : 'MANUAL'" />
+                            </td>
+                            <td class="px-3 py-3 text-xs text-ink-muted">{{ row.difficulty }}</td>
+                            <td class="px-3 py-3 text-xs text-ink-muted">{{ row.createdAt }}</td>
+                            <td class="px-3 py-3 text-xs text-ink-muted">
                                 <span class="rounded-full bg-surface-2 px-2 py-0.5">{{ bloomText(row.bloom) }}</span>
                             </td>
                             <td class="px-3 py-3">
@@ -44,14 +49,9 @@
                                     {{ reviewText(row.reviewStatus) }}
                                 </span>
                             </td>
-                            <td class="px-3 py-3 text-xs text-ink-muted">
-                                <SourceTag :type="row.materialId ? 'PPT' : 'MANUAL'" />
-                            </td>
-                            <td class="px-3 py-3 text-xs text-ink-muted">{{ row.difficulty }}</td>
-                            <td class="px-3 py-3 text-xs text-ink-muted">{{ row.createdAt }}</td>
                             <td class="px-3 py-3 text-right">
                                 <button
-                                    v-if="row.type === 'SHORT' || row.type === 'COMPOSITE'"
+                                    v-if="['SHORT', 'COMPOSITE', 'SUBJECTIVE'].includes(row.type)"
                                     type="button"
                                     class="mr-2 text-xs text-warn hover:underline"
                                     @click="openGrade(row)"
@@ -70,7 +70,7 @@
                             <td colspan="8" class="px-4 py-12 text-center text-sm text-ink-muted">
                                 <p>题库还是空的</p>
                                 <div class="mt-3 flex justify-center gap-2">
-                                    <button type="button" class="rounded-md bg-brand px-3 py-1.5 text-xs text-white" @click="openCreate">新建题目</button>
+                                    <button type="button" class="rounded-md bg-brand px-3 py-1.5 text-xs text-white" @click="openCreate()">新建题目</button>
                                     <button type="button" class="rounded-md border border-line px-3 py-1.5 text-xs text-ink" @click="router.push('/ai')">用 AI 出题</button>
                                 </div>
                             </td>
@@ -444,9 +444,9 @@ const loadKnowledges = async () => {
     knowledges.value = form.chapterId ? await getKnowledgeByChapter(form.chapterId) : [];
 };
 
-const openCreate = () => {
+const openCreate = (courseId?: number) => {
     form.id = null;
-    form.courseId = courses.value[0]?.id ?? null;
+    form.courseId = courseId ?? courses.value[0]?.id ?? null;
     form.chapterId = null;
     form.knowledgeId = null;
     knowledges.value = [];
@@ -599,8 +599,7 @@ onMounted(async () => {
 
     // 从"划词出题"跳过来时，带着资料、页码和原文
     if (route.query.quote) {
-        openCreate();
-        form.courseId = route.query.courseId ? Number(route.query.courseId) : form.courseId;
+        openCreate(route.query.courseId ? Number(route.query.courseId) : undefined);
         form.stem = String(route.query.quote);
         form.materialId = route.query.materialId ? Number(route.query.materialId) : null;
         form.pageNo = route.query.pageNo ? Number(route.query.pageNo) : null;

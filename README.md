@@ -15,7 +15,7 @@
 </div>
 
 > 软件工程课程设计 · 项目代号 `CMMR`（Course Material & Mistake Review），文档编号形如 `CMMR1.00概要设计说明书`。
-> 当前阶段：**配置库已初始化，需求与设计文档编写中；后端骨架已建立（账号 / 网关 / 课程），资料与错题待实现。**
+> 当前阶段：**功能已闭环（账号、课程资料、知识点、AI 出题、练习、复习排期、统计、预测卷、用户管理），进入答辩与维护阶段。**
 
 ## 目录
 
@@ -39,15 +39,15 @@
 | 网关 | ✅ | 统一入口，校验 token 后把 `X-User-Id` 传给下游 |
 | 课程与资料 | ✅ | 课程/章/资料增删改查，PDF 上传后逐页抽文字，支持预览、下载、页内搜索 |
 | 知识点 | ✅ | 章下面的「节」，是复习与统计的最小单位，可挂资料页码 |
-| 题目与练习 | ✅ | 六种题型，客观题服务端判分，主观题自评；每次作答写 `attempt` 流水 |
+| 题目与练习 | ✅ | 七种题型（单选/多选/判断/填空/主观/代码/综合），客观题服务端判分，主观题自评或 AI 按点评分；每次作答写 `attempt` 流水 |
 | 掌握度 | ✅ | 正确率累计，按 **1 / 3 / 7 / 14 天** 四档排下次复习 |
 | 覆盖与盲区 | ✅ | 覆盖率 = 已掌握知识点 / 知识点总数；正确率 < 60% 进盲区清单 |
-| 管理员 | ✅ | 用户名等于 `app.admin.username`（默认 admin）即管理员，可查看用户、禁用/启用账号 |
-| AI | ✅ | 按知识点生成题目草稿、主观题按要点判分，调用记录写 `ai_log` |
+| 管理员 | ✅ | 账号 `role=ADMIN`（首次启动由 `AdminInitializer` 创建），可查看用户、禁用/启用账号、配置全局 AI |
+| AI | ✅ | 按知识点生成题目草稿、主观题按要点判分；长资料知识点抽取为异步任务，前端轮询进度 |
 | 缓存 | ✅ | 今日待练写 Redis（60 秒），作答后失效；Redis 不可用自动退回数据库 |
-| 解析任务 | ✅ | 每次 PDF 解析写 `task` 表（RUNNING→SUCCESS/FAILED），OCR 未配置时记 FAILED 并降级为图片浏览 |
-| 全局事务 | ✅ | 作答同时写 `attempt` 与 `mastery`，用 Seata AT 保证要么都成功、要么都回滚 |
-| 站内信 | ✅ | 今日待练提醒写 `notification` 表，顶栏显示未读数，可一键全部已读 |
+| 解析任务 | ✅ | 资料解析/知识点抽取写 `task` 表；知识点抽取异步执行，重启后残留任务标记 FAILED；OCR 仍为占位，前端不提供假按钮 |
+| 掌握度投影 | ✅ | 作答只写本地 `attempt`，掌握度由 insight 异步投影；`synced=0` 每 60 秒补投，Seata 默认关闭 |
+| 站内信 | ✅ | 今日待练提醒写 `notification` 表，接口支持分页/全部已读；当前顶栏入口待补（见已知缺口） |
 | 待练队列 | ✅ | 到期的知识点如果有题就出题；没题会单独返回知识点 id，提示去 AI 出题 |
 | 押题链路 | ✅ | 资料解析（文字层 + 扫描件视觉）→ 知识点抽取（带原文证据）→ 结构化出题（多知识点 + 评分点）→ 预测卷（按证据权重选题） |
 | 双轨掌握度 | ✅ | 单点题与综合题分开统计；单点高、综合低判为「会背不会用」，排期不升档 |
@@ -55,7 +55,7 @@
 
 ## 技术栈
 
-Spring Boot · Spring Cloud Alibaba（Nacos / Gateway / OpenFeign / Seata）· MyBatis-Plus · MySQL 8 · Redis 7 · MinIO · Vue 3 · 大模型 API
+Spring Boot · Spring Cloud Alibaba（Nacos / Gateway / OpenFeign）· MyBatis-Plus · MySQL 8 · Redis 7 · MinIO（可选）· Vue 3 · 大模型 API
 
 | 层 | 选型 | 版本 |
 | --- | --- | --- |
@@ -125,7 +125,22 @@ dto / vo    → 入参 / 出参，不直接暴露 entity
 cp .env.example .env
 ```
 
-编辑 `.env`，至少填 `AI_API_KEY`。
+编辑 `.env`，至少填 4 个值：
+
+| 变量 | 要求 |
+|---|---|
+| `AI_API_KEY` | 大模型 Key |
+| `JWT_SECRET` | ≥32 位随机串，缺失/过短网关拒绝启动 |
+| `INTERNAL_TOKEN` | 服务间调用凭证，缺失服务拒绝启动 |
+| `AI_CONFIG_SECRET` | 加密后台保存的 AI Key，部署前必须改 |
+
+PowerShell 生成随机密钥：
+
+```powershell
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+`APP_ENV=dev` 允许默认管理员密码 `123456`；非 dev 环境必须设置 `ADMIN_PASSWORD`。
 
 `.env` 只有**一个位置**：仓库根目录。启动脚本只读这一份，不识别运行目录里的副本。
 
@@ -140,11 +155,11 @@ cp .env.example .env
 docker compose -f backend/deploy/docker-compose.yml up -d
 ```
 
-MySQL 首次启动会自动执行 `backend/deploy/mysql/init/` 下的脚本，建好五个库。
+MySQL 首次启动会自动执行 `backend/deploy/mysql/init/` 下的脚本，建好五个库，端口映射到本机 **3307**。
 Nacos 控制台：<http://localhost:8848/nacos>（默认 nacos / nacos）。
+Seata 和 MinIO 默认不启动；需要时加 `--profile seata` / `--profile minio`。
 
-Seata 可选：作答链路已改为「attempt 本地落库 + 掌握度异步投影」，不依赖 TC。
-需要时把 `.env` 里的 `SEATA_ENABLED` 设为 `true`，并启动 compose 中的 seata。
+Seata 可选：作答链路已改为「attempt 本地落库 + 掌握度异步投影」，不依赖 TC；需要时用 `--profile seata` 启动，并把 `.env` 的 `SEATA_ENABLED=true`。
 
 ### 3. 构建并收集产物
 
@@ -162,8 +177,8 @@ wscript.exe runtime\start-web.vbs      # 前端
 wscript.exe runtime\stop-all.vbs       # 停止
 ```
 
-隐藏窗口启动，不会弹命令框。
-启动摘要写到 `runtime\startup.log`：配置来源、读取到的变量、关键项脱敏状态。
+隐藏窗口启动，不会弹命令框。启动脚本的受控副本在 `scripts/launchers/`，`build-runtime.ps1` 会连同 jar 一起复制到 `runtime/`。
+启动摘要写到 `runtime\startup.log`：Java 路径、MySQL 端口、配置来源、关键项脱敏状态。
 
 ### 运行目录结构
 
@@ -186,6 +201,7 @@ wscript.exe runtime\stop-all.vbs       # 停止
 | practice-service | 10083 | 题目 / 作答 / 判分 |
 | insight-service | 10085 | 掌握度 / 覆盖率 / 排期 |
 | ai-service | 10086 | 大模型出题与判分 |
+| MySQL | 3307 | Docker 映射到容器 3306 |
 
 ### 5. 验证
 
@@ -256,7 +272,7 @@ netsh interface ipv4 show excludedportrange protocol=tcp
 | 接口 503 | 目标服务是否在 Nacos 注册 | 看对应 `runtime/*.log`；确认服务已启动 |
 | 端口绑定失败 | Windows 保留端口段 | `netsh interface ipv4 show excludedportrange protocol=tcp`，换到保留段之外的端口 |
 | 页面 5173 打不开 | Vite 是否在跑 | `runtime\start-web.vbs`；看 `runtime\web.err.log` |
-| MySQL 连不上 | 容器状态 | `docker start cmmr-mysql` |
+| MySQL 连不上 | 容器状态 | `docker start study-loop-mysql`（遗留容器可能叫 `cmmr-mysql`） |
 | 作答成功但统计没变 | insight 是否可用 | 等 60 秒自动补投；查 `attempt.synced` |
 
 一键自检：
@@ -281,72 +297,37 @@ powershell -ExecutionPolicy Bypass -File scripts\doctor.ps1
 
 ## 接口一览
 
-| 方法 | 路径 | 说明 | 需要 token |
-| --- | --- | :---: | :---: |
-| POST | `/api/auth/register` | 注册 | 否 |
-| POST | `/api/auth/login` | 登录 | 否 |
-| GET | `/api/courses` | 分页查询我的课程 | 是 |
-| GET | `/api/courses/{id}` | 课程详情 | 是 |
-| POST | `/api/courses` | 新建课程 | 是 |
-| PUT | `/api/courses/{id}` | 修改课程 | 是 |
-| DELETE | `/api/courses/{id}` | 删除课程（软删） | 是 |
-| GET | `/api/courses/{courseId}/chapters` | 章节列表 | 是 |
-| POST | `/api/courses/{courseId}/chapters` | 新增章节 | 是 |
-| PUT | `/api/chapters/{id}` | 修改章节 | 是 |
-| DELETE | `/api/chapters/{id}` | 删除章节 | 是 |
-| POST | `/api/materials` | 上传资料（multipart） | 是 |
-| GET | `/api/materials?courseId=` | 资料列表 | 是 |
-| GET | `/api/materials/{id}/download` | 下载资料 | 是 |
-| GET | `/api/materials/{id}/preview` | 浏览器内预览（PDF / 图片） | 是 |
-| GET | `/api/materials/{id}/pages` | 查看逐页文字 | 是 |
-| GET | `/api/materials/{id}/search?keyword=` | 在文档内搜关键词 | 是 |
-| DELETE | `/api/materials/{id}` | 删除资料（软删） | 是 |
-| POST | `/api/questions` | 新建题目（自动生成复习卡） | 是 |
-| GET | `/api/questions` | 分页查询题目 | 是 |
-| GET | `/api/questions/{id}` | 题目详情（含答案） | 是 |
-| PUT | `/api/questions/{id}` | 修改题目 | 是 |
-| DELETE | `/api/questions/{id}` | 删除题目 | 是 |
-| GET | `/api/review/today` | 今日待复习 | 是 |
-| POST | `/api/review/cards/{id}/answer` | 提交作答（自动判分） | 是 |
-| POST | `/api/review/cards/{id}/rate` | 自评（主观题） | 是 |
-| POST | `/api/quizzes` | 按课程随机组卷 | 是 |
-| GET | `/api/quizzes/{id}` | 查看试卷（不含答案） | 是 |
-| POST | `/api/quizzes/{id}/submit` | 交卷判分 | 是 |
-| GET | `/api/review/stats/overview` | 总览：题数、待复习、连续天数 | 是 |
-| GET | `/api/review/stats/weak-chapters` | 薄弱章节 Top5 | 是 |
-| GET | `/api/review/stats/trend?days=30` | 复习趋势 | 是 |
-| GET | `/api/knowledge?chapterId=` | 某章的知识点 | 是 |
-| GET | `/api/knowledge/by-course?courseId=` | 某门课全部知识点 | 是 |
-| GET | `/api/knowledge/count?courseId=` | 知识点总数（覆盖率用） | 是 |
-| POST | `/api/knowledge/{courseId}` | 新增知识点 | 是 |
-| PUT | `/api/knowledge/{id}` | 修改知识点 | 是 |
-| DELETE | `/api/knowledge/{id}` | 删除知识点 | 是 |
-| POST | `/api/insight/attempts` | 记录一次作答（练习服务回调） | 是 |
-| GET | `/api/insight/due` | 今日待练知识点 | 是 |
-| GET | `/api/insight/weak` | 盲区清单 | 是 |
-| GET | `/api/insight/coverage?courseId=` | 覆盖率 | 是 |
-| GET | `/api/insight/summary` | 练过 / 掌握 / 今日到期 | 是 |
-| GET | `/api/insight/notifications?page=&size=` | 站内信分页（顺便生成今日待练提醒） | 是 |
-| POST | `/api/insight/notifications/read-all` | 全部标为已读 | 是 |
-| GET | `/api/ai/status` | AI 是否可用 | 是 |
-| POST | `/api/ai/grade` | 主观题按要点判分 | 是 |
-| GET | `/api/admin/users` | 用户列表（仅管理员） | 是 |
-| PUT | `/api/admin/users/{id}/status?deleted=` | 禁用 / 启用账号（仅管理员） | 是 |
-| POST | `/api/materials/{id}/ocr` | 请求 OCR，未配置时返回降级任务 | 是 |
-| GET | `/api/review/due-questions` | 今日待练（按知识点排期） | 是 |
-| POST | `/api/review/questions/{id}/answer` | 按题目作答判分 | 是 |
-| POST | `/api/review/questions/{id}/rate` | 按题目自评 | 是 |
-| GET | `/api/review/ping` | 连通性检查 | 是 |
-| POST | `/api/materials/{id}/parse` | 页面解析：文字层直接解析，扫描件渲染成图走视觉模型 | 是 |
-| POST | `/api/knowledge/extract?courseId=&chapterId=&materialId=` | 从已解析资料自动抽知识点（带证据，重复运行不重复入库） | 是 |
-| GET | `/api/knowledge/evidence?courseId=` | 知识点证据（页码、原文、信号类型） | 是 |
-| GET | `/api/knowledge/weighted?courseId=` | 知识点权重（预测卷用） | 是 |
-| GET | `/api/insight/transfer` | 会背不会用的知识点（单点高、综合低） | 是 |
-| POST | `/api/ai/parse-page` | 一页原文或图片 → 结构化页面（PageDoc） | 是 |
-| POST | `/api/ai/extract-knowledge` | 几页原文 → 带证据的知识点候选 | 是 |
-| POST | `/api/ai/generate-drafts` | 按题型模板生成题目草稿（多知识点 + 评分点 + 证据校验） | 是 |
-| POST | `/api/questions/from-drafts?courseId=&chapterId=` | 草稿入库（写题目、知识点关联、评分点） | 是 |
-| GET | `/api/review/predict?courseId=&size=` | 按知识点权重组预测卷，每题带依据 | 是 |
+完整路由以 Knife4j（<http://localhost:10080/doc.html>）为准。核心接口：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/auth/register` `/api/auth/login` | 注册（密码≥8 位且含字母数字）、登录 |
+| GET/POST/PUT/DELETE | `/api/courses` `/api/courses/{id}` | 当前用户的课程 CRUD（按 `user_id` 隔离） |
+| GET/POST/PUT/DELETE | `/api/courses/{courseId}/chapters` `/api/chapters/{id}` | 章节 |
+| GET/POST/PUT/DELETE | `/api/knowledge` `/api/knowledge/{courseId}` `/api/knowledge/{id}` | 知识点 |
+| POST/GET/DELETE | `/api/materials` `/api/materials/{id}` | 资料上传/列表/下载/预览/页/搜索/删除 |
+| POST | `/api/materials/{id}/parse` | 同步页面解析（PPT/PDF） |
+| POST | `/api/knowledge/extract` `/api/knowledge/extract-async` | 知识点抽取（同步/异步） |
+| GET | `/api/knowledge/tasks/{id}` | 异步抽取进度与结果 |
+| GET/POST/PUT/DELETE | `/api/questions` `/api/questions/{id}` | 题库（七种题型） |
+| POST | `/api/questions/generate` `/api/questions/from-drafts` | AI 批量出题 / 草稿入库 |
+| POST | `/api/questions/import/excel` | Excel 导入（含模板/导出） |
+| PUT | `/api/questions/{id}/review?status=` | 题目审核（PENDING/ACCEPTED/REJECTED） |
+| GET | `/api/questions/wrong-book` | 错题本 |
+| GET | `/api/review/due-questions` | 今日待练 |
+| POST | `/api/review/questions/{id}/answer` `/rate` `/ai-grade` | 客观题判分 / 主观自评 / AI 判分 |
+| POST | `/api/quizzes` `/api/quizzes/{id}/submit` | 随机/蓝图组卷、交卷 |
+| GET | `/api/review/predict?courseId=&size=` | 预测卷（带依据） |
+| GET | `/api/review/stats/overview` `/trend` `/weak-chapters` | 统计 |
+| GET/POST | `/api/insight/due` `/coverage` `/summary` `/attempts` | 排期、覆盖率、掌握度投影 |
+| GET | `/api/insight/notifications` `/read-all` | 站内信 |
+| GET/POST | `/api/exams` `/api/exams/{id}/import` `/distribution` | 真题上传、导入与分布 |
+| GET/POST/PUT | `/api/ai/status` `/api/ai/generate-drafts` `/api/ai/grade` | AI 状态、出题、判分 |
+| GET/PUT | `/api/ai/admin/config` | 管理员 AI 全局配置 |
+| GET/PUT | `/api/admin/users` `/api/admin/users/{id}/status` | 管理员用户管理 |
+
+> 普通内容写接口按 `user_id` 归属校验，学生可管理自己的课程/资料/知识点/题目；仅用户管理和 AI 全局配置要求 `ADMIN`。
+> 组卷和复习只读取 `review_status=ACCEPTED` 的题目。
 
 ## 持续集成
 
@@ -354,9 +335,17 @@ CI 配置在 `.github/workflows/ci.yml`，PR 以及推送到 `main` / `dev` 时�
 
 | Job | 检查内容 |
 | --- | --- |
-| `build · backend` | JDK 17 编译五个模块并**运行单元测试**（判分规则、SM-2 排期），成功后把 jar 作为 artifact 保留 7 天 |
-| `guard · 约定检查` | 模块清单完整、禁止 `System.out`、禁止字段注入、禁止跨服务 import、每个服务必须有启动类 |
+| `build · backend` | JDK 17 编译 7 个 Maven 模块并运行 43 个单元测试，成功后保留 jar artifact |
+| `guard · 约定检查` | 模块清单、禁止 `System.out` / 字段注入 / 跨服务 import，每个服务有启动类 |
+| `build · frontend` | `npm ci` + `vue-tsc --noEmit` |
 | `check · docker-compose` | `docker compose config` 校验编排文件 |
+
+Playwright 冒烟（17 项）需要 MySQL/Nacos/Redis 和 6 个服务，未放进 GitHub Actions，本地执行：
+
+```powershell
+$env:E2E_BASE="http://127.0.0.1:5173"
+cd frontend; node e2e/smoke.mjs
+```
 
 同一分支连续提交时，旧任务会自动取消（`concurrency` + `cancel-in-progress`），不会白跑。
 
@@ -418,5 +407,6 @@ Issue、分支、提交信息、PR 模板和合并条件见 [CONTRIBUTING.md](CO
 ## 说明
 
 - 开发阶段的数据库账号密码写在 `application.yml` 里（root / root123456），上线要改成环境变量。
-- JWT 的 `SECRET` 在 `auth` 和 `gateway` 各有一份，两处必须一致。
+- JWT 密钥只来自根目录 `.env` 的 `JWT_SECRET`，所有服务共享同一份；缺失或不足 32 位直接拒绝启动。
+- `INTERNAL_TOKEN` 为空时服务拒绝启动；默认值已移除。
 - 需求确认清单等个人工作笔记保留了本地，不纳入本仓库版本控制。

@@ -19,8 +19,6 @@ import org.springframework.beans.factory.annotation.Value;
 @ConditionalOnProperty(name = "app.internal.enabled", havingValue = "true")
 public class InternalAuthAutoConfiguration {
 
-    private static final String DEFAULT_TOKEN = "dev-internal-token";
-
     private static final org.slf4j.Logger LOG =
             org.slf4j.LoggerFactory.getLogger(InternalAuthAutoConfiguration.class);
 
@@ -31,11 +29,11 @@ public class InternalAuthAutoConfiguration {
 
         @Bean
         public FilterRegistrationBean<InternalTokenFilter> internalTokenFilter(
-                @Value("${app.internal.token:}") String token) {
-            FilterRegistrationBean<InternalTokenFilter> bean = new FilterRegistrationBean<>();
-            if (DEFAULT_TOKEN.equals(token)) {
-                LOG.warn("INTERNAL_TOKEN 未设置，正在使用默认值；部署前必须覆盖");
+                @Value("${app.internal.token}") String token) {
+            if (token == null || token.isBlank()) {
+                throw new IllegalStateException("INTERNAL_TOKEN 不能为空：服务间调用会失去保护");
             }
+            FilterRegistrationBean<InternalTokenFilter> bean = new FilterRegistrationBean<>();
             bean.setFilter(new InternalTokenFilter(token));
             bean.addUrlPatterns("/*");
             bean.setOrder(-100);
@@ -50,7 +48,10 @@ public class InternalAuthAutoConfiguration {
 
         @Bean
         public RequestInterceptor internalTokenInterceptor(
-                @Value("${app.internal.token:}") String token) {
+                @Value("${app.internal.token}") String token) {
+            if (token == null || token.isBlank()) {
+                throw new IllegalStateException("INTERNAL_TOKEN 不能为空：服务间调用会失去保护");
+            }
             return template -> template.header(InternalTokenFilter.HEADER, token);
         }
     }

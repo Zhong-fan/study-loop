@@ -10,7 +10,7 @@ spring:
         server-addr: 127.0.0.1:8848
     gateway:
       default-filters:
-        - AddRequestHeader=X-Internal-Token, ${INTERNAL_TOKEN:dev-internal-token}
+        - AddRequestHeader=X-Internal-Token, ${INTERNAL_TOKEN}
       routes:
         - id: auth
           uri: lb://user-service
@@ -41,4 +41,4 @@ logging:
 app:
   internal:
     enabled: true
-    token: ${INTERNAL_TOKEN:dev-internal-token}
+    token: ${INTERNAL_TOKEN}

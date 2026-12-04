@@ -55,6 +55,9 @@
             <p class="mt-1 text-xs text-ink-muted">
                 生成会带上知识点的原文证据；没有证据的题目不入库。
             </p>
+            <p v-if="!aiReady" class="mt-2 rounded-md bg-warn-soft px-3 py-2 text-xs text-warn">
+                AI 未配置：请管理员在「用户管理 → AI 配置」填写 Base URL、模型和 API Key。
+            </p>
         </section>
 
         <section class="overflow-hidden rounded-xl border border-line bg-surface">

@@ -37,7 +37,7 @@ export const extractAssessment = (courseId: number, materialId: number) =>
     http.post(`/courses/${courseId}/assessment/extract`, {}, { params: { materialId }, timeout: 300000 });
 
 export const uploadMaterial = (form: FormData) =>
-    http.post('/materials', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+    http.post('/materials', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 });
 
 export const deleteMaterial = (id: number) => http.delete(`/materials/${id}`);
 

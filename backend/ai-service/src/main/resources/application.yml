@@ -7,7 +7,7 @@ spring:
     name: ai-service
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://127.0.0.1:3306/study_ai?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    url: jdbc:mysql://127.0.0.1:${MYSQL_PORT:3307}/study_ai?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
     username: root
     password: root123456
   cloud:
@@ -20,7 +20,7 @@ spring:
 app:
   internal:
     enabled: true
-    token: ${INTERNAL_TOKEN:dev-internal-token}
+    token: ${INTERNAL_TOKEN}
   ai:
     enabled: ${AI_ENABLED:false}
     base-url: ${AI_BASE_URL:https://api.deepseek.com}
