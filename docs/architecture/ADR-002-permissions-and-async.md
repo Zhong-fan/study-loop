@@ -1,6 +1,6 @@
 # ADR-002：权限、数据所有权与异步任务边界
 
-- 状态：Proposed（待确认后实施）
+- 状态：Accepted（2026-12-04 确认管理员内容模式；实施中）
 - 日期：2026-12-04
 - 关联：Epic #156；实现切片 #150、#151、#152、#153、#154、#155
 - 取代：此前“所有内容写接口都加 ADMIN”的临时做法
@@ -59,6 +59,15 @@
 - 管理员内容模式是**显式上下文**，不允许在普通个人页面默认开启；
 - 审计日志只追加，不提供普通用户删除接口。
 
+内容模式的上下文传播规则：
+
+- `UserContext` 保存 `userId`、`role`、`contentOwnerId`；
+- `contentOwnerId` 只能由边缘网关根据可信 `X-Content-Owner-Id` 设置，服务端不再从请求体读取；
+- 内容服务使用 `requireContentOwnerId()` 做数据归属；practice/quiz/review 仍使用 `requireUserId()`，**内容模式下不允许代答/代考**；
+- 跨服务 Feign 调用必须显式传 ownerId（或由可信请求头拦截器复制），不能依赖 ThreadLocal 自动跨线程传播；
+- `admin_content_audit` 归 content-service 所有（记录 actor_id/owner_id/action/resource/resource_id/result/created_at）；用户管理审计归 user-service；
+- 管理员内容模式的读接口可以跨用户，写接口必须写审计；普通用户请求即使伪造该头也会被网关剥离。
+
 ### 2.2 Token 与撤销
 
 当前 JWT 有效期 7 天，网关只验签，不查用户状态；禁用账号或降级角色后旧 token 仍然有效。决策：
@@ -82,6 +91,7 @@
 | 操作 | 模式 | 说明 |
 |---|---|---|
 | 资料上传 | 同步落盘 + 立即返回 | 只做校验、存文件、写 material + task |
+| 任务归属 | content-service 的 `task` 表 | 解析/抽取/真题导入；practice 的短 AI 调用不混入 |
 | 资料解析（PDF/PPT） | 异步 task | `MATERIAL_PARSE` |
 | 知识点抽取 | 异步 task | `KNOWLEDGE_EXTRACT`，已有 |
 | 真题批量导入 | 异步 task | `EXAM_IMPORT` |
