@@ -145,8 +145,8 @@ public class ExamServiceImpl implements ExamService {
     }
 
     @Override
-    @Transactional
     public Map<String, Object> importItems(Long userId, Long examId, Long materialId) {
+        // 不把 AI 批次包进事务：模型调用可能几十秒，长事务会占连接；重复导入按题干去重
         RealExam exam = owned(userId, examId);
 
         // 同一份资料只导一次：AI 每次改写题干，靠题干去重挡不住重复导入
