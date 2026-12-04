@@ -166,11 +166,8 @@ public class QuestionServiceImpl implements QuestionService {
 
     @Override
     public QuestionVO get(Long id) {
-        Question question = findOwnedQuestion(id);
-        if (!UserContext.isAdmin() && !"ACCEPTED".equals(question.getReviewStatus())) {
-            throw new BizException(ErrorCode.NOT_FOUND, "题目不存在或未通过审核");
-        }
-        return toVO(question);
+        // 只允许所有者读取；待审题也要能打开编辑，是否可作答由 ReviewService 控制
+        return toVO(findOwnedQuestion(id));
     }
 
     @Override
