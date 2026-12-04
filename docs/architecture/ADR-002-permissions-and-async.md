@@ -82,6 +82,8 @@
 6. `role` claim 只作为路由提示，管理员接口仍以数据库角色为准；
 7. 内部调用继续使用 `INTERNAL_TOKEN`，空值拒绝启动（已实现）。
 
+已落地：`sys_user.token_version`（`27-token-version.sql`）、登录写入 `auth:ver:{userId}`、网关比对 `ver`；禁用/启用/改角色都会 bump。Redis 不可用时网关降级放行并在日志告警，这是当前单实例课程项目的取舍。
+
 过渡方案（在版本表落地前）：把 access token TTL 从 7 天降到 30 分钟，并在前端 401 时回登录页；不作为最终方案。
 
 ### 2.3 异步任务边界
@@ -159,6 +161,7 @@ PENDING -> RUNNING -> SUCCESS
 | 题库 CRUD/生成/导入/审核按 contentOwner 归属 | ✅ |
 | 内容/练习服务内容模式审计表 | ✅ |
 | 管理员内容模式前端入口、横幅、退出 | ✅ |
+| `token_version` + Redis 校验，禁用/改角色即时失效 | ✅ |
 | 内容模式组卷/交卷/复习只读 | ⏳ 未实现；当前仍用管理员自己的数据 |
 | 目标 owner 存在性/禁用校验 | ⏳ 未实现（当前只校验数字） |
 | 权限矩阵集成测试 | ⏳ 未实现（仅有 UserContext/UserInterceptor 单测） |

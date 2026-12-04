@@ -39,12 +39,18 @@ public class JwtHelper {
         return create(userId, "STUDENT");
     }
 
-    /** 把用户 id 和角色写进 token；网关会转发成 X-User-Role */
+    /** 兼容旧调用：版本 0（老 token 也按 0 处理） */
     public static String create(Long userId, String role) {
+        return create(userId, role, 0);
+    }
+
+    /** 把用户 id、角色和 token 版本写进 token；网关会检查版本 */
+    public static String create(Long userId, String role, int tokenVersion) {
         long expireAt = System.currentTimeMillis() / 1000 + EXPIRE_SECONDS;
         return JWT.create()
                 .setPayload("userId", userId)
                 .setPayload("role", role == null || role.isBlank() ? "STUDENT" : role)
+                .setPayload("ver", tokenVersion)
                 .setPayload("exp", expireAt)
                 .setKey(SECRET)
                 .sign();

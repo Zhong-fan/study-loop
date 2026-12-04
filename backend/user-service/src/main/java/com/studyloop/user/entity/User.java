@@ -33,4 +33,7 @@ public class User {
 
     /** 0 正常，1 已禁用 */
     private Integer deleted;
+
+    /** token 版本，禁用/改角色时递增；JWT 的 ver 必须与它一致 */
+    private Integer tokenVersion;
 }
