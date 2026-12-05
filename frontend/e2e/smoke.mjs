@@ -124,6 +124,7 @@ async function main() {
         await expectVisible(page.getByText('可用题目'));
         await expectVisible(page.getByText('最近 14 天'));
         await expectVisible(page.getByText('开始复习'));
+        assert.ok((await page.locator('.calendar-day').count()) >= 28, '概览应显示学习日历');
     });
 
     await step('导航到做题页', async () => {
@@ -177,6 +178,7 @@ async function main() {
         await page.locator('.row').filter({ has: page.getByText('统计', { exact: true }) }).first().click();
         await page.waitForURL('**/#/stats');
         await expectVisible(page.getByText('知识点覆盖率'));
+        assert.equal(await page.locator('.calendar-day').count(), 0, '日历已移到概览，不应在统计页重复');
     });
 
     await step('工具页进入用户管理', async () => {

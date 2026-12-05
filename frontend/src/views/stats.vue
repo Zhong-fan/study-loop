@@ -77,8 +77,6 @@
                 </section>
             </div>
 
-            <StudyCalendar :course-id="courseId" class="mt-4" />
-
             <section class="mt-4 rounded-xl border border-line bg-surface p-4">
                 <div class="mb-3 flex items-center justify-between">
                     <h2 class="text-sm font-medium text-ink">还不熟的知识点</h2>
@@ -126,7 +124,6 @@ import { useRoute } from 'vue-router';
 import { getCoverage, getCourses, getKnowledgeByCourse, getOverview, getTransfer, getTrend, getWeakKnowledge, resetMastery } from '@/api';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import BaseChart from '@/components/base-chart.vue';
-import StudyCalendar from '@/components/study-calendar.vue';
 
 const route = useRoute();
 const loading = ref(true);
