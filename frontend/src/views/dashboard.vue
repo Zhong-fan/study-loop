@@ -43,7 +43,7 @@
                 <p class="text-xs text-ink-subtle">道题</p>
             </button>
             <button type="button" class="rounded-xl border border-line bg-surface p-4 text-left transition-colors hover:bg-surface-2" style="view-transition-name: stat-total" @click="goStats">
-                <p class="text-xs text-ink-muted">题库题量</p>
+                <p class="text-xs text-ink-muted">可用题目</p>
                 <p class="mt-2 text-2xl font-semibold text-ink-strong">{{ overview.totalQuestions }}</p>
                 <p class="text-xs text-ink-subtle">道</p>
             </button>
