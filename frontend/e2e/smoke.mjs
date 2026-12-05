@@ -41,6 +41,8 @@ async function loginAsAdmin(target) {
     await expectVisible(target.locator('.login-page'));
     await target.getByRole('button', { name: '填入' }).click();
     assert.equal(await target.locator('#username').inputValue(), 'admin');
+    // “填入”是本地演示默认值；CI 用 ADMIN_PASSWORD 覆盖
+    await target.locator('#password').fill(ADMIN_PASSWORD);
     await target.locator('form').getByRole('button', { name: '登录' }).click();
     await target.waitForURL('**/#/dashboard', { timeout: 15000 });
     await expectVisible(target.locator('.app-ui h1', { hasText: '概览' }));
