@@ -216,6 +216,13 @@ jobs:
           for port in 10080 10081 10082 10083 10085 10086; do
             timeout 1 bash -c "</dev/tcp/127.0.0.1/$port" || { echo "port $port not ready"; tail -n 80 /tmp/*.log; exit 1; }
           done
+          # 端口通不代表 AdminInitializer 已完成；等 admin 能登录再跑权限矩阵
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:10080/api/auth/login               -H 'Content-Type: application/json'               -d '{"username":"admin","password":"CiAdmin12345"}')
+            [ "$code" = "200" ] && break
+            sleep 2
+          done
+          [ "$code" = "200" ] || { echo "admin login not ready: $code"; tail -n 120 /tmp/user.log; exit 1; }
 
       - name: Permission matrix
         env:
