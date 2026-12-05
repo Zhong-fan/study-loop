@@ -1,5 +1,6 @@
 <template>
     <div class="practice mx-auto max-w-3xl">
+        <LoadError v-if="loadError" :message="loadError" @retry="load" />
         <header class="mb-4 flex items-center justify-between gap-3">
             <button
                 type="button"
@@ -212,6 +213,7 @@
 
 
 <script setup lang="ts">
+import LoadError from '@/components/load-error.vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
@@ -222,6 +224,7 @@ const router = useRouter();
 const route = useRoute();
 
 const loading = ref(true);
+const loadError = ref('');
 const submitting = ref(false);
 const questions = ref<any[]>([]);
 const index = ref(0);
@@ -364,6 +367,7 @@ const resetCard = () => {
 
 const load = async () => {
     loading.value = true;
+    loadError.value = '';
     try {
         const singleId = Number(route.query.questionId || 0);
         if (singleId) {
@@ -378,6 +382,8 @@ const load = async () => {
         answered.value = 0;
         correct.value = 0;
         resetCard();
+    } catch (error: any) {
+        loadError.value = error?.message || '题目加载失败';
     } finally {
         loading.value = false;
     }

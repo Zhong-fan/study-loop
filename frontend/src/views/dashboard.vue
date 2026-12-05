@@ -1,5 +1,6 @@
 <template>
     <div class="mx-auto max-w-5xl">
+        <LoadError v-if="loadError" :message="loadError" @retry="load" />
         <div class="mb-5 flex items-end justify-between gap-4">
             <div>
                 <p class="text-xs text-ink-muted">{{ today }}</p>
@@ -65,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import LoadError from '@/components/load-error.vue';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { getDueQuestions, getOverview, getTrend } from '@/api';
@@ -72,6 +74,7 @@ import BaseChart from '@/components/base-chart.vue';
 
 const router = useRouter();
 const loading = ref(true);
+const loadError = ref('');
 const questions = ref<any[]>([]);
 const pending = ref<number[]>([]);
 const trend = ref<any[]>([]);
@@ -158,6 +161,7 @@ const trendOption = computed(() => ({
 
 const load = async () => {
     loading.value = true;
+    loadError.value = '';
     try {
         const [due, stats, trendData] = await Promise.all([
             getDueQuestions(),
@@ -168,6 +172,8 @@ const load = async () => {
         pending.value = due.pendingKnowledgeIds || [];
         overview.value = stats || overview.value;
         trend.value = trendData || [];
+    } catch (error: any) {
+        loadError.value = error?.message || '概览数据加载失败';
     } finally {
         loading.value = false;
     }
