@@ -39,8 +39,9 @@ public class ReviewController {
 
     @Operation(summary = "今日待练（按知识点排期，附带没有题目的知识点）")
     @GetMapping("/due-questions")
-    public Result<DueQueueVO> dueQuestions(@RequestParam(defaultValue = "20") int limit) {
-        return Result.ok(reviewService.dueQuestions(limit));
+    public Result<DueQueueVO> dueQuestions(@RequestParam(defaultValue = "20") int limit,
+                                           @RequestParam(required = false) Long courseId) {
+        return Result.ok(reviewService.dueQuestions(limit, courseId));
     }
 
     @Operation(summary = "按题目作答（客观题，自动判分）")

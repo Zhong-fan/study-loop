@@ -1,11 +1,15 @@
 package com.studyloop.practice.service.impl;
 
 import com.studyloop.common.context.UserContext;
+import com.studyloop.common.exception.BizException;
+import com.studyloop.common.result.ErrorCode;
 import com.studyloop.common.result.Result;
 import com.studyloop.practice.client.InsightClient;
 import com.studyloop.practice.mapper.StatsMapper;
 import com.studyloop.practice.service.StatsService;
 import com.studyloop.practice.util.StreakCalculator;
+import com.studyloop.practice.vo.CalendarDayVO;
+import com.studyloop.practice.vo.DailyStatsVO;
 import com.studyloop.practice.vo.StatsOverviewVO;
 import com.studyloop.practice.vo.TrendPointVO;
 import com.studyloop.practice.vo.WeakChapterVO;
@@ -14,6 +18,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 
@@ -37,18 +44,18 @@ public class StatsServiceImpl implements StatsService {
     }
 
     @Override
-    public StatsOverviewVO overview() {
+    public StatsOverviewVO overview(Long courseId) {
         Long userId = UserContext.requireUserId();
 
         StatsOverviewVO vo = new StatsOverviewVO();
-        vo.setTotalQuestions(statsMapper.countQuestions(userId));
-        vo.setReviewedToday(statsMapper.countReviewedToday(userId));
-        vo.setTotalReviews(statsMapper.countAllReviews(userId));
+        vo.setTotalQuestions(statsMapper.countQuestions(userId, courseId));
+        vo.setReviewedToday(statsMapper.countReviewedToday(userId, courseId));
+        vo.setTotalReviews(statsMapper.countAllReviews(userId, courseId));
         vo.setStreakDays(StreakCalculator.calculate(
-                statsMapper.recentReviewDates(userId), LocalDate.now()));
+                statsMapper.recentReviewDates(userId, courseId), LocalDate.now()));
 
         try {
-            Result<Map<String, Object>> summary = insightClient.summary(userId);
+            Result<Map<String, Object>> summary = insightClient.summary(userId, courseId);
             if (summary != null && summary.getData() != null) {
                 vo.setDueToday(asLong(summary.getData().get("dueToday")));
                 vo.setMasteredQuestions(asLong(summary.getData().get("mastered")));
@@ -64,10 +71,10 @@ public class StatsServiceImpl implements StatsService {
     }
 
     @Override
-    public List<WeakChapterVO> weakChapters() {
+    public List<WeakChapterVO> weakChapters(Long courseId) {
         Long userId = UserContext.requireUserId();
 
-        List<WeakChapterVO> list = statsMapper.weakChapters(userId);
+        List<WeakChapterVO> list = statsMapper.weakChapters(userId, courseId);
         for (WeakChapterVO item : list) {
             if (item.getTotalCount() > 0) {
                 item.setWrongRate((double) item.getWrongCount() / item.getTotalCount());
@@ -77,18 +84,52 @@ public class StatsServiceImpl implements StatsService {
     }
 
     @Override
-    public List<TrendPointVO> trend(int days) {
+    public List<TrendPointVO> trend(int days, Long courseId) {
         Long userId = UserContext.requireUserId();
 
         int range = days <= 0 ? 30 : Math.min(days, 180);
         LocalDate fromDate = LocalDate.now().minusDays(range);
 
-        List<TrendPointVO> list = statsMapper.trend(userId, fromDate);
+        List<TrendPointVO> list = statsMapper.trend(userId, fromDate, courseId);
         for (TrendPointVO item : list) {
             if (item.getReviewCount() > 0) {
                 item.setAccuracy((double) item.getCorrectCount() / item.getReviewCount());
             }
         }
         return list;
+    }
+
+    @Override
+    public List<CalendarDayVO> calendar(String month, Long courseId) {
+        Long userId = UserContext.requireUserId();
+        YearMonth yearMonth;
+        try {
+            yearMonth = YearMonth.parse(month);
+        } catch (DateTimeParseException | NullPointerException e) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "month 格式应为 yyyy-MM");
+        }
+        LocalDateTime from = yearMonth.atDay(1).atStartOfDay();
+        LocalDateTime to = yearMonth.plusMonths(1).atDay(1).atStartOfDay();
+        return statsMapper.calendar(userId, from, to, courseId);
+    }
+
+    @Override
+    public DailyStatsVO daily(String date, Long courseId) {
+        Long userId = UserContext.requireUserId();
+        LocalDate day;
+        try {
+            day = LocalDate.parse(date);
+        } catch (DateTimeParseException | NullPointerException e) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "date 格式应为 yyyy-MM-dd");
+        }
+        DailyStatsVO summary = statsMapper.dailySummary(userId, day, courseId);
+        if (summary == null) {
+            summary = new DailyStatsVO();
+            summary.setDate(day);
+        }
+        summary.setWrongQuestions(statsMapper.dailyWrong(userId, day, courseId));
+        summary.setAccuracy(summary.getReviewCount() == 0
+                ? 0.0 : (double) summary.getCorrectCount() / summary.getReviewCount());
+        return summary;
     }
 }

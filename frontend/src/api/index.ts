@@ -3,8 +3,10 @@ import type {
     AiConfig,
     AiStatus,
     AnswerResult,
+    CalendarDay,
     Chapter,
     Course,
+    DailyStats,
     DueQueue,
     GenerateResult,
     Knowledge,
@@ -103,7 +105,8 @@ export const updateQuestion = (id: number, data: object) => http.put<void>(`/que
 export const deleteQuestion = (id: number) => http.delete<void>(`/questions/${id}`);
 
 /** 复习 */
-export const getDueQuestions = (limit = 20) => http.get<DueQueue>('/review/due-questions', { limit });
+export const getDueQuestions = (limit = 20, courseId?: number | null) =>
+    http.get<DueQueue>('/review/due-questions', { limit, courseId });
 
 export const submitQuestionAnswer = (questionId: number, answer: string[], costMs: number) =>
     http.post<AnswerResult>(`/review/questions/${questionId}/answer`, { answer, costMs });
@@ -112,8 +115,14 @@ export const rateQuestion = (questionId: number, rating: number, costMs: number)
     http.post<AnswerResult>(`/review/questions/${questionId}/rate`, { rating, costMs });
 
 /** 统计 */
-export const getOverview = () => http.get<Overview>('/review/stats/overview');
-export const getTrend = (days = 30) => http.get<TrendPoint[]>('/review/stats/trend', { days });
+export const getOverview = (courseId?: number | null) =>
+    http.get<Overview>('/review/stats/overview', { courseId });
+export const getTrend = (days = 30, courseId?: number | null) =>
+    http.get<TrendPoint[]>('/review/stats/trend', { days, courseId });
+export const getCalendar = (month: string, courseId?: number | null) =>
+    http.get<CalendarDay[]>('/review/stats/calendar', { month, courseId });
+export const getDailyStats = (date: string, courseId?: number | null) =>
+    http.get<DailyStats>('/review/stats/daily', { date, courseId });
 
 /** 自测组卷 */
 export const createQuiz = (data: { courseId: number; count?: number; title?: string; blueprint?: any }) =>
@@ -139,8 +148,8 @@ export const deleteKnowledge = (id: number) => http.delete<void>(`/knowledge/${i
 /** 覆盖与调度 */
 export const getCoverage = (courseId: number) => http.get('/insight/coverage', { courseId });
 
-export const getWeakKnowledge = () => http.get('/insight/weak');
-export const getTransfer = () => http.get('/insight/transfer');
+export const getWeakKnowledge = (courseId?: number | null) => http.get('/insight/weak', { courseId });
+export const getTransfer = (courseId?: number | null) => http.get('/insight/transfer', { courseId });
 
 export const resetMastery = (knowledgeId: number) =>
     http.delete(`/insight/mastery/knowledge/${knowledgeId}`);

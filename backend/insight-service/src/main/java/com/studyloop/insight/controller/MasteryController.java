@@ -49,20 +49,20 @@ public class MasteryController {
 
     @Operation(summary = "今日待练")
     @GetMapping("/due")
-    public Result<List<MasteryVO>> due() {
-        return Result.ok(masteryService.due(UserContext.requireUserId()));
+    public Result<List<MasteryVO>> due(@RequestParam(required = false) Long courseId) {
+        return Result.ok(masteryService.due(UserContext.requireUserId(), courseId));
     }
 
     @Operation(summary = "盲区清单（正确率低于 60%）")
     @GetMapping("/weak")
-    public Result<List<MasteryVO>> weak() {
-        return Result.ok(masteryService.weak(UserContext.requireUserId()));
+    public Result<List<MasteryVO>> weak(@RequestParam(required = false) Long courseId) {
+        return Result.ok(masteryService.weak(UserContext.requireUserId(), courseId));
     }
 
     @Operation(summary = "会背不会用：单点题正确率高、综合题得分低")
     @GetMapping("/transfer")
-    public Result<List<MasteryVO>> transfer() {
-        return Result.ok(masteryService.transfer(UserContext.requireUserId()));
+    public Result<List<MasteryVO>> transfer(@RequestParam(required = false) Long courseId) {
+        return Result.ok(masteryService.transfer(UserContext.requireUserId(), courseId));
     }
 
     @Operation(summary = "覆盖率")
@@ -73,8 +73,8 @@ public class MasteryController {
 
     @Operation(summary = "看板汇总：练过/掌握/今日到期")
     @GetMapping("/summary")
-    public Result<Map<String, Object>> summary() {
-        return Result.ok(masteryService.summary(UserContext.requireUserId()));
+    public Result<Map<String, Object>> summary(@RequestParam(required = false) Long courseId) {
+        return Result.ok(masteryService.summary(UserContext.requireUserId(), courseId));
     }
 
     @Operation(summary = "知识点删除后清理掌握记录（服务间调用）")

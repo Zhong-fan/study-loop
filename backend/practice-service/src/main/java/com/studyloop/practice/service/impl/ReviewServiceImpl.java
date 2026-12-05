@@ -83,14 +83,14 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
-    public DueQueueVO dueQuestions(int limit) {
+    public DueQueueVO dueQuestions(int limit, Long courseId) {
         Long userId = UserContext.requireUserId();
         int size = limit <= 0 ? 20 : Math.min(limit, MAX_LIMIT);
         DueQueueVO queue = new DueQueueVO();
 
         List<Long> knowledgeIds;
         try {
-            Result<List<MasteryDue>> response = insightClient.due(userId);
+            Result<List<MasteryDue>> response = insightClient.due(userId, courseId);
             if (response == null || response.getData() == null || response.getData().isEmpty()) {
                 return queue;
             }
@@ -116,6 +116,9 @@ public class ReviewServiceImpl implements ReviewService {
         wrapper.eq("user_id", userId);
         wrapper.eq("deleted", 0);
         wrapper.eq("review_status", "ACCEPTED");
+        if (courseId != null) {
+            wrapper.eq("course_id", courseId);
+        }
         if (linkedQuestionIds.isEmpty()) {
             wrapper.in("knowledge_id", knowledgeIds);
         } else {

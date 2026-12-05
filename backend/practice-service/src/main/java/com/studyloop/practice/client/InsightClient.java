@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
 import java.util.Map;
@@ -22,8 +23,10 @@ public interface InsightClient {
     Result<MasteryDue> record(@RequestHeader("X-User-Id") Long userId, @RequestBody AttemptPayload payload);
 
     @GetMapping("/api/insight/due")
-    Result<List<MasteryDue>> due(@RequestHeader("X-User-Id") Long userId);
+    Result<List<MasteryDue>> due(@RequestHeader("X-User-Id") Long userId,
+                                @RequestParam(value = "courseId", required = false) Long courseId);
 
     @GetMapping("/api/insight/summary")
-    Result<Map<String, Object>> summary(@RequestHeader("X-User-Id") Long userId);
+    Result<Map<String, Object>> summary(@RequestHeader("X-User-Id") Long userId,
+                                       @RequestParam(value = "courseId", required = false) Long courseId);
 }

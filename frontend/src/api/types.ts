@@ -228,3 +228,28 @@ export interface NotificationPage {
     hasMore: boolean;
     items: Notification[];
 }
+
+export interface CalendarDay {
+    date: string;
+    reviewCount: number;
+    correctCount: number;
+    wrongCount: number;
+}
+
+export interface DailyWrongQuestion {
+    attemptId: number;
+    questionId: number;
+    stem: string;
+    type: QuestionType;
+    score: number;
+    answeredAt: string;
+}
+
+export interface DailyStats {
+    date: string;
+    reviewCount: number;
+    correctCount: number;
+    wrongCount: number;
+    accuracy: number;
+    wrongQuestions: DailyWrongQuestion[];
+}

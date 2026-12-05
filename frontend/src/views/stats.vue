@@ -1,6 +1,19 @@
 <template>
     <div class="mx-auto max-w-6xl">
-        <h1 class="mb-4 text-2xl font-semibold tracking-tight text-ink-strong">统计</h1>
+        <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-semibold tracking-tight text-ink-strong">统计</h1>
+                <p class="mt-1 text-xs text-ink-muted">按课程查看趋势、覆盖率和不熟知识点</p>
+            </div>
+            <select
+                v-model.number="courseId"
+                aria-label="选择统计课程"
+                class="h-9 min-w-48 rounded-md border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
+                @change="reload"
+            >
+                <option v-for="c in courses" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </select>
+        </div>
         <LoadError v-if="loadError" :message="loadError" @retry="reload" />
 
         <div v-if="loading" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -24,9 +37,7 @@
                 <section class="rounded-xl border border-line bg-surface p-4 lg:col-span-5">
                     <div class="mb-3 flex items-center justify-between gap-2">
                         <h2 class="text-sm font-medium text-ink">知识点覆盖率</h2>
-                        <el-select v-model="courseId" placeholder="选择课程" size="small" style="width: 170px" @change="loadCoverage">
-                            <el-option v-for="c in courses" :key="c.id" :label="c.name" :value="c.id" />
-                        </el-select>
+                        <span class="text-xs text-ink-muted">{{ courses.find((c: any) => c.id === courseId)?.name || '课程' }}</span>
                     </div>
                     <div class="flex items-center gap-4">
                         <div class="min-w-0 flex-1">
@@ -66,6 +77,8 @@
                 </section>
             </div>
 
+            <StudyCalendar :course-id="courseId" class="mt-4" />
+
             <section class="mt-4 rounded-xl border border-line bg-surface p-4">
                 <div class="mb-3 flex items-center justify-between">
                     <h2 class="text-sm font-medium text-ink">还不熟的知识点</h2>
@@ -91,8 +104,8 @@
                     <span class="text-xs text-warn">{{ transferList.length }} 个</span>
                 </div>
                 <div class="space-y-2">
-                    <div v-for="item in transferList" :key="item.knowledgeId" class="flex flex-wrap items-center gap-3 text-sm">
-                        <b class="text-ink">#{{ item.knowledgeId }}</b>
+                    <div v-for="item in transferRows" :key="item.knowledgeId" class="flex flex-wrap items-center gap-3 text-sm">
+                        <b class="text-ink">{{ item.name }}</b>
                         <span class="text-xs text-ink-muted">
                             单点 {{ percent(item.surfaceAccuracy) }} · 综合 {{ percent(item.deepAccuracy) }}
                         </span>
@@ -109,10 +122,13 @@
 <script setup lang="ts">
 import LoadError from '@/components/load-error.vue';
 import { computed, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { getCoverage, getCourses, getKnowledgeByCourse, getOverview, getTransfer, getTrend, getWeakKnowledge, resetMastery } from '@/api';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import BaseChart from '@/components/base-chart.vue';
+import StudyCalendar from '@/components/study-calendar.vue';
 
+const route = useRoute();
 const loading = ref(true);
 const loadError = ref('');
 
@@ -127,6 +143,7 @@ const overview = ref<any>({
 const coverage = ref<any>({ totalKnowledge: 0, practiced: 0, mastered: 0, coverage: 0 });
 const courses = ref<any[]>([]);
 const courseId = ref<number | null>(null);
+const courseInitialized = ref(false);
 const weakKnowledge = ref<any[]>([]);
 const knowledgeNames = ref<Record<number, string>>({});
 const transferList = ref<any[]>([]);
@@ -142,8 +159,15 @@ const weakRows = computed(() =>
     }))
 );
 
+const transferRows = computed(() =>
+    transferList.value.map((item: any) => ({
+        ...item,
+        name: knowledgeNames.value[item.knowledgeId] || `知识点 #${item.knowledgeId}`
+    }))
+);
+
 const loadWeak = async () => {
-    weakKnowledge.value = await getWeakKnowledge();
+    weakKnowledge.value = await getWeakKnowledge(courseId.value);
 };
 
 const resetWeak = async (item: any) => {
@@ -309,40 +333,41 @@ const weakOption = computed(() => {
 
 const weakHeight = computed(() => `${Math.max(weakKnowledge.value.length, 3) * 36 + 40}px`);
 
-const loadCoverage = async () => {
-    if (!courseId.value) {
-        return;
-    }
-    coverage.value = await getCoverage(courseId.value);
-};
-
 const reload = async () => {
     loading.value = true;
     loadError.value = '';
     try {
-        const [o, t, w, tr, data] = await Promise.all([
-            getOverview(),
-            getTrend(30),
-            getWeakKnowledge(),
-            getTransfer(),
-            getCourses({ page: 1, size: 100 })
+        if (!courses.value.length) {
+            const data = await getCourses({ page: 1, size: 100 });
+            courses.value = data.records || [];
+            const queryCourse = Number(route.query.courseId || 0);
+            courseId.value = courses.value.some((c: any) => c.id === queryCourse)
+                ? queryCourse
+                : (courses.value[0]?.id ?? null);
+            courseInitialized.value = true;
+        }
+        if (!courseId.value) {
+            return;
+        }
+        const [o, t, w, tr, cov] = await Promise.all([
+            getOverview(courseId.value),
+            getTrend(30, courseId.value),
+            getWeakKnowledge(courseId.value),
+            getTransfer(courseId.value),
+            getCoverage(courseId.value)
         ]);
         overview.value = o;
         trend.value = t;
         weakKnowledge.value = w;
         transferList.value = tr;
-        courses.value = data.records;
+        coverage.value = cov || coverage.value;
 
-        if (courses.value.length > 0) {
-            courseId.value = courses.value[0].id;
-            await loadCoverage();
-            const lists = await Promise.all(
-                courses.value.map((c: any) => getKnowledgeByCourse(c.id).catch(() => []))
-            );
-            const names: Record<number, string> = {};
-            lists.flat().forEach((k: any) => { names[k.id] = k.name; });
-            knowledgeNames.value = names;
-        }
+        const lists = await Promise.all(
+            courses.value.map((c: any) => getKnowledgeByCourse(c.id).catch(() => []))
+        );
+        const names: Record<number, string> = {};
+        lists.flat().forEach((k: any) => { names[k.id] = k.name; });
+        knowledgeNames.value = names;
     } catch (error: any) {
         loadError.value = error?.message || '统计数据加载失败';
     } finally {

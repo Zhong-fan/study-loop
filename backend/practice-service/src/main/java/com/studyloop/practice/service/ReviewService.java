@@ -14,7 +14,7 @@ import java.util.List;
 public interface ReviewService {
 
     /** 今日待练：到期的知识点里有题的返回题目，没题的返回知识点 id */
-    DueQueueVO dueQuestions(int limit);
+    DueQueueVO dueQuestions(int limit, Long courseId);
 
     /** 客观题：提交作答，服务端判分 */
     AnswerResultVO answerQuestion(Long questionId, List<String> answer, Long costMs);
