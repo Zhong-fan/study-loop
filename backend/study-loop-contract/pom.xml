@@ -13,4 +13,17 @@
     <artifactId>study-loop-contract</artifactId>
     <name>study-loop-contract</name>
     <description>服务间只读契约：record DTO，不依赖 Spring</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
 </project>
