@@ -69,7 +69,7 @@
 
                 <section class="rounded-xl border border-line bg-surface p-4 lg:col-span-7">
                     <div class="mb-3 flex items-center gap-3">
-                        <h2 class="mr-auto text-sm font-medium text-ink">最近 30 天趋势</h2>
+                        <h2 class="mr-auto text-sm font-medium text-ink">最近 14 天趋势</h2>
                         <span class="flex items-center gap-1 text-xs text-ink-muted"><span class="size-2 rounded-sm bg-[#dbe4ff]"></span>复习次数</span>
                         <span class="flex items-center gap-1 text-xs text-ink-muted"><span class="size-2 rounded-full bg-[#4c6ef5]"></span>正确率</span>
                     </div>
@@ -188,21 +188,21 @@ const resetWeak = async (item: any) => {
 
 const statCards = computed(() => [
     {
-        label: '已通过题目',
+        label: '可用题目',
         value: overview.value.totalQuestions,
         unit: ' 道',
         color: '#4c6ef5',
         icon: 'Document'
     },
     {
-        label: '今天该复习',
-        value: overview.value.dueToday,
-        unit: ' 个知识点',
+        label: '今天已复习',
+        value: overview.value.reviewedToday,
+        unit: ' 道题',
         color: '#f59f00',
         icon: 'AlarmClock'
     },
     {
-        label: '已经掌握',
+        label: '已掌握',
         value: overview.value.masteredQuestions,
         unit: ' 个知识点',
         color: '#12b886',
@@ -348,7 +348,7 @@ const reload = async () => {
         }
         const [o, t, w, tr, cov] = await Promise.all([
             getOverview(courseId.value),
-            getTrend(30, courseId.value),
+            getTrend(14, courseId.value),
             getWeakKnowledge(courseId.value),
             getTransfer(courseId.value),
             getCoverage(courseId.value)
