@@ -1,5 +1,6 @@
 <template>
     <div class="mx-auto max-w-6xl">
+        <LoadError v-if="loadError" :message="loadError" @retry="load" />
         <div class="mb-4 flex flex-wrap items-center gap-2">
             <h1 class="mr-auto text-base font-semibold text-ink-strong">题库</h1>
             <el-select v-model="filter.courseId" placeholder="全部课程" clearable style="width: 150px">
@@ -274,6 +275,7 @@
 </template>
 
 <script setup lang="ts">
+import LoadError from '@/components/load-error.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -295,6 +297,7 @@ const types = [
 ];
 
 const loading = ref(false);
+const loadError = ref('');
 const generating = ref(false);
 const saving = ref(false);
 const rows = ref<any[]>([]);
@@ -402,6 +405,7 @@ const answerHint = computed(() =>
 
 const load = async () => {
     loading.value = true;
+    loadError.value = '';
     try {
         const data = await getQuestions({
             page: page.value,
@@ -411,6 +415,8 @@ const load = async () => {
         });
         rows.value = data.records;
         total.value = data.total;
+    } catch (error: any) {
+        loadError.value = error?.message || '题目加载失败';
     } finally {
         loading.value = false;
     }

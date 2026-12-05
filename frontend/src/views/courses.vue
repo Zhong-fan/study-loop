@@ -1,5 +1,6 @@
 <template>
     <div class="mx-auto max-w-5xl">
+        <LoadError v-if="loadError" :message="loadError" @retry="load" />
         <div class="mb-4 flex flex-wrap items-center gap-2">
             <h1 class="mr-auto text-base font-semibold text-ink-strong">课程与资料</h1>
             <input
@@ -261,6 +262,7 @@
 </template>
 
 <script setup lang="ts">
+import LoadError from '@/components/load-error.vue';
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -293,6 +295,7 @@ import {
 } from '@/api';
 
 const loading = ref(false);
+const loadError = ref('');
 const saving = ref(false);
 const courses = ref<any[]>([]);
 const total = ref(0);
@@ -451,10 +454,13 @@ const clearSearch = () => {
 
 const load = async () => {
     loading.value = true;
+    loadError.value = '';
     try {
         const data = await getCourses({ page: page.value, size: size.value, keyword: keyword.value });
         courses.value = data.records;
         total.value = data.total;
+    } catch (error: any) {
+        loadError.value = error?.message || '课程加载失败';
     } finally {
         loading.value = false;
     }

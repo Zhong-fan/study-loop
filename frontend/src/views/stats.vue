@@ -1,6 +1,7 @@
 <template>
     <div class="mx-auto max-w-6xl">
         <h1 class="mb-4 text-2xl font-semibold tracking-tight text-ink-strong">统计</h1>
+        <LoadError v-if="loadError" :message="loadError" @retry="reload" />
 
         <div v-if="loading" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div v-for="i in 4" :key="i" class="h-24 animate-pulse rounded-xl border border-line bg-surface"></div>
@@ -97,12 +98,14 @@
 
 
 <script setup lang="ts">
+import LoadError from '@/components/load-error.vue';
 import { computed, onMounted, ref } from 'vue';
 import { getCoverage, getCourses, getKnowledgeByCourse, getOverview, getTransfer, getTrend, getWeakKnowledge, resetMastery } from '@/api';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import BaseChart from '@/components/base-chart.vue';
 
 const loading = ref(true);
+const loadError = ref('');
 
 const overview = ref<any>({
     totalQuestions: 0,
@@ -324,7 +327,9 @@ const loadCoverage = async () => {
     coverage.value = await getCoverage(courseId.value);
 };
 
-onMounted(async () => {
+const reload = async () => {
+    loading.value = true;
+    loadError.value = '';
     try {
         const [o, t, w, tr, data] = await Promise.all([
             getOverview(),
@@ -349,8 +354,12 @@ onMounted(async () => {
             lists.flat().forEach((k: any) => { names[k.id] = k.name; });
             knowledgeNames.value = names;
         }
+    } catch (error: any) {
+        loadError.value = error?.message || '统计数据加载失败';
     } finally {
         loading.value = false;
     }
-});
+};
+
+onMounted(reload);
 </script>
