@@ -1,6 +1,7 @@
 package com.studyloop.practice.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studyloop.common.context.UserContext;
 import com.studyloop.common.exception.BizException;
@@ -350,10 +351,21 @@ public class QuizServiceImpl implements QuizService {
         }
 
         double total = possible <= 0 ? 0 : earned / possible * 100;
+        double finalScore = Math.round(total * 10) / 10.0;
+        LocalDateTime submittedAt = LocalDateTime.now();
+        // 条件更新是并发交卷的唯一闸门：谁把 status 从 0 改成 1，谁才是赢家
+        int changed = quizMapper.update(null, new LambdaUpdateWrapper<Quiz>()
+                .eq(Quiz::getId, quizId)
+                .eq(Quiz::getStatus, 0)
+                .set(Quiz::getStatus, 1)
+                .set(Quiz::getScore, finalScore)
+                .set(Quiz::getSubmittedAt, submittedAt));
+        if (changed == 0) {
+            throw new BizException(ErrorCode.BUSINESS_ERROR, "这份卷子已经交过了");
+        }
         quiz.setStatus(1);
-        quiz.setScore(Math.round(total * 10) / 10.0);
-        quiz.setSubmittedAt(LocalDateTime.now());
-        quizMapper.updateById(quiz);
+        quiz.setScore(finalScore);
+        quiz.setSubmittedAt(submittedAt);
 
         applyReviewsAfterCommit(reviewAfterCommit);
 
