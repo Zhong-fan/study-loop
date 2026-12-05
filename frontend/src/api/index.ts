@@ -12,6 +12,7 @@ import type {
     LoginResult,
     Material,
     MaterialPage,
+    NotificationPage,
     Overview,
     PageResult,
     PageSearchHit,
@@ -165,7 +166,7 @@ export const saveDrafts = (courseId: number, chapterId: number | null, drafts: a
     http.post('/questions/from-drafts', drafts, { params: { courseId, chapterId } });
 
 export const getNotifications = (page = 1, size = 10) =>
-    http.get('/insight/notifications', { page, size });
+    http.get<NotificationPage>('/insight/notifications', { page, size });
 
 export const markNotificationsRead = () => http.post('/insight/notifications/read-all');
 

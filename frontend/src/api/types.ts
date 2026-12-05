@@ -210,3 +210,21 @@ export interface User {
     deleted: number;
     createdAt?: string;
 }
+
+export interface Notification {
+    id: number;
+    type: string;
+    title: string;
+    content: string;
+    readAt?: string | null;
+    createdAt?: string;
+}
+
+export interface NotificationPage {
+    unread: number;
+    total: number;
+    page: number;
+    size: number;
+    hasMore: boolean;
+    items: Notification[];
+}

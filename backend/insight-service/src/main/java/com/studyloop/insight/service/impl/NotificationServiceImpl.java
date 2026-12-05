@@ -7,6 +7,7 @@ import com.studyloop.insight.entity.Notification;
 import com.studyloop.insight.mapper.MasteryMapper;
 import com.studyloop.insight.mapper.NotificationMapper;
 import com.studyloop.insight.service.NotificationService;
+import com.studyloop.insight.vo.NotificationVO;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -45,7 +46,18 @@ public class NotificationServiceImpl implements NotificationService {
         wrapper.eq("user_id", userId);
         wrapper.orderByDesc("created_at");
         wrapper.last("limit " + offset + "," + pageSize);
-        List<Notification> items = notificationMapper.selectList(wrapper);
+        List<Notification> rows = notificationMapper.selectList(wrapper);
+        List<NotificationVO> items = new java.util.ArrayList<>();
+        for (Notification row : rows) {
+            NotificationVO vo = new NotificationVO();
+            vo.setId(row.getId());
+            vo.setType(row.getType());
+            vo.setTitle(row.getTitle());
+            vo.setContent(row.getContent());
+            vo.setReadAt(row.getReadAt());
+            vo.setCreatedAt(row.getCreatedAt());
+            items.add(vo);
+        }
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("unread", unread);
