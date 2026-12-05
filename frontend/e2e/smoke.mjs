@@ -121,7 +121,7 @@ async function main() {
     });
 
     await step('概览数据面板', async () => {
-        await expectVisible(page.getByText('题库题量'));
+        await expectVisible(page.getByText('可用题目'));
         await expectVisible(page.getByText('最近 14 天'));
         await expectVisible(page.getByText('开始复习'));
     });
