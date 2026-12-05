@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import java.util.List;
 import java.util.Map;
 
-@FeignClient(name = "ai-service", contextId = "aiKnowledgeClient", path = "/api/ai")
+@FeignClient(name = "ai-service", contextId = "aiKnowledgeClient", path = "/api/internal/ai")
 public interface AiKnowledgeClient {
 
     @PostMapping("/extract-knowledge")

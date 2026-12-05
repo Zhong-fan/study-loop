@@ -135,7 +135,7 @@ export const getKnowledgeEvidence = (courseId: number) =>
     http.get('/knowledge/evidence', { courseId });
 
 /** 按知识点生成题目草稿（多知识点、带评分点） */
-export const aiGenerateDrafts = (data: object) => http.post('/ai/generate-drafts', data);
+export const aiGenerateDrafts = (data: object) => http.post('/questions/generate-drafts', data);
 
 /** 草稿存入题库（含知识点关联与评分点） */
 export const saveDrafts = (courseId: number, chapterId: number | null, drafts: any[]) =>
