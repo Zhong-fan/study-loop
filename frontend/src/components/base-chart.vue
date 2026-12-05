@@ -5,19 +5,16 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import * as echarts from 'echarts/core';
-import { BarChart, LineChart, PieChart } from 'echarts/charts';
-import { AxisPointerComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
+import { BarChart, LineChart } from 'echarts/charts';
+import { GridComponent, TooltipComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 
 // 只注册项目实际用到的图表与组件，避免把整个 echarts 打进首屏
 echarts.use([
     BarChart,
     LineChart,
-    PieChart,
     GridComponent,
     TooltipComponent,
-    LegendComponent,
-    AxisPointerComponent,
     CanvasRenderer
 ]);
 
