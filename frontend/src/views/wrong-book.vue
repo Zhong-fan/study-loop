@@ -135,6 +135,8 @@ onMounted(async () => {
         const data = await getCourses({ page: 1, size: 100 });
         courses.value = data.records || [];
         await load();
+    } catch (error: any) {
+        loadError.value = error?.message || '课程或错题加载失败';
     } finally {
         loading.value = false;
     }

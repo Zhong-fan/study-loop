@@ -49,4 +49,3 @@ SET @ddl := IF(@col = 0,
 PREPARE stmt FROM @ddl;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
-

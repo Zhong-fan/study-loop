@@ -25,7 +25,10 @@ import com.studyloop.practice.vo.QuizQuestionVO;
 import com.studyloop.practice.vo.QuizResultVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -63,13 +66,15 @@ public class QuizServiceImpl implements QuizService {
     private final ReviewService reviewService;
     private final ObjectMapper objectMapper;
     private final ContentKnowledgeClient contentKnowledgeClient;
+    private final PlatformTransactionManager transactionManager;
 
     public QuizServiceImpl(QuizMapper quizMapper,
                            QuizItemMapper quizItemMapper,
                            QuizAnswerMapper quizAnswerMapper,
                            QuestionMapper questionMapper,
                            ReviewService reviewService, ObjectMapper objectMapper,
-                           ContentKnowledgeClient contentKnowledgeClient) {
+                           ContentKnowledgeClient contentKnowledgeClient,
+                           PlatformTransactionManager transactionManager) {
         this.quizMapper = quizMapper;
         this.quizItemMapper = quizItemMapper;
         this.quizAnswerMapper = quizAnswerMapper;
@@ -77,6 +82,7 @@ public class QuizServiceImpl implements QuizService {
         this.reviewService = reviewService;
         this.objectMapper = objectMapper;
         this.contentKnowledgeClient = contentKnowledgeClient;
+        this.transactionManager = transactionManager;
     }
 
     @Override
@@ -364,15 +370,24 @@ public class QuizServiceImpl implements QuizService {
 
     private void applyReviewsAfterCommit(List<long[]> reviews) {
         Runnable apply = () -> {
-            for (long[] review : reviews) {
-                applyToKnowledge(review[0], review[1] / 100.0);
-            }
+            TransactionTemplate template = new TransactionTemplate(transactionManager);
+            // afterCommit 时旧事务已提交但资源仍可能绑定；必须显式开新事务
+            template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            template.executeWithoutResult(status -> {
+                for (long[] review : reviews) {
+                    applyToKnowledge(review[0], review[1] / 100.0);
+                }
+            });
         };
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    apply.run();
+                    try {
+                        apply.run();
+                    } catch (Exception e) {
+                        log.warn("交卷后复习回流失败，答案已提交，不影响交卷结果", e);
+                    }
                 }
             });
         } else {

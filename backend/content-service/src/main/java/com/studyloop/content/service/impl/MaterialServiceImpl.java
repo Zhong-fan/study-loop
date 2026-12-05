@@ -93,7 +93,12 @@ public class MaterialServiceImpl implements MaterialService {
 
         // 文字层解析改为后台任务：上传只落文件，避免大 PDF/PPT 撞上网关超时
         if ("pdf".equals(extension) || "ppt".equals(extension) || "pptx".equals(extension)) {
-            parseTaskService.start(course.getUserId(), material.getId());
+            try {
+                parseTaskService.start(course.getUserId(), material.getId());
+            } catch (Exception e) {
+                // 资料已经落库，任务创建失败不能让上传接口报错；用户仍可手动点解析
+                log.warn("创建解析任务失败，materialId={}", material.getId(), e);
+            }
         }
 
         return material.getId();
