@@ -32,7 +32,7 @@
                         <div class="min-w-0 flex-1">
                             <div class="coverage-ring" :style="coverageRingStyle">
                                 <div class="coverage-ring-hole">
-                                    <span class="coverage-ring-value">{{ coveragePercent }}%</span>
+                                    <span class="coverage-ring-value">{{ coverage.totalKnowledge ? coveragePercent + '%' : '暂无数据' }}</span>
                                     <span class="coverage-ring-label">已掌握</span>
                                 </div>
                             </div>
