@@ -162,6 +162,8 @@ PENDING -> RUNNING -> SUCCESS
 | 内容/练习服务内容模式审计表 | ✅ |
 | 管理员内容模式前端入口、横幅、退出 | ✅ |
 | `token_version` + Redis 校验，禁用/改角色即时失效 | ✅ |
+| 资料上传只落文件并创建 `MATERIAL_PARSE` 任务，前端轮询状态 | ✅ |
+| 手动 AI 页面解析（`POST /materials/{id}/parse`）仍同步 | ⏳ |
 | 内容模式组卷/交卷/复习只读 | ⏳ 未实现；当前仍用管理员自己的数据 |
 | 目标 owner 存在性/禁用校验 | ⏳ 未实现（当前只校验数字） |
 | 权限矩阵集成测试 | ⏳ 未实现（仅有 UserContext/UserInterceptor 单测） |

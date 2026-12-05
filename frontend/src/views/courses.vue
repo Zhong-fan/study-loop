@@ -180,6 +180,11 @@
             <el-table :data="materials" size="small" border>
                 <el-table-column prop="title" label="名称" show-overflow-tooltip />
                 <el-table-column prop="fileType" label="类型" width="80" />
+                <el-table-column label="解析" width="90">
+                    <template #default="{ row }">
+                        <el-tag size="small" :type="parseTagType(row.id)">{{ parseLabel(row.id) }}</el-tag>
+                    </template>
+                </el-table-column>
                 <el-table-column label="操作" width="350">
                     <template #default="{ row }">
                         <el-button link type="primary" @click="preview(row)">预览</el-button>
@@ -277,6 +282,7 @@ import {
     extractAssessment,
     getMaterialPages,
     getMaterials,
+    getMaterialParseStatus,
     extractKnowledge,
     extractKnowledgeAsync,
     getKnowledgeTask,
@@ -301,6 +307,8 @@ const detailVisible = ref(false);
 const current = ref<any>(null);
 const chapters = ref<any[]>([]);
 const materials = ref<any[]>([]);
+const parseStatuses = ref<Record<number, any>>({});
+let parseToken = 0;
 const chapterTitle = ref('');
 const assessment = ref<any>(null);
 const assessmentLoading = ref(false);
@@ -553,9 +561,59 @@ const closeDetail = async () => {
 
 const isImported = (row: any) => /PPT|课件/i.test(row.description || '');
 
+const parseLabel = (id: number) => {
+    const status = parseStatuses.value[id]?.status;
+    return ({ NONE: '未开始', PENDING: '排队中', RUNNING: '解析中', SUCCESS: '已完成', FAILED: '失败' } as Record<string, string>)[status] || '—';
+};
+
+const parseTagType = (id: number) => {
+    const status = parseStatuses.value[id]?.status;
+    if (status === 'SUCCESS') return 'success';
+    if (status === 'FAILED') return 'danger';
+    if (status === 'RUNNING' || status === 'PENDING') return 'warning';
+    return 'info';
+};
+
+const refreshParseStatuses = async () => {
+    const tasks = materials.value
+        .filter((m) => ['pdf', 'ppt', 'pptx'].includes(String(m.fileType || '').toLowerCase()))
+        .map(async (m) => {
+            try {
+                const status = await getMaterialParseStatus(m.id);
+                parseStatuses.value[m.id] = status;
+            } catch {
+                // 状态接口失败不阻断资料列表
+            }
+        });
+    await Promise.all(tasks);
+};
+
+const pollParse = async (materialId: number) => {
+    const token = ++parseToken;
+    for (let i = 0; i < 150; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        if (token !== parseToken) return;
+        try {
+            const status = await getMaterialParseStatus(materialId);
+            parseStatuses.value[materialId] = status;
+            if (status.status === 'SUCCESS') {
+                ElMessage.success('资料解析完成');
+                return;
+            }
+            if (status.status === 'FAILED') {
+                ElMessage.error(status.error || '资料解析失败');
+                return;
+            }
+        } catch {
+            return;
+        }
+    }
+};
+
 const loadDetail = async () => {
     chapters.value = await getChapters(current.value.id);
     materials.value = await getMaterials(current.value.id);
+    await refreshParseStatuses();
     assessment.value = await getAssessment(current.value.id);
 };
 
@@ -672,9 +730,10 @@ const doUpload = async (options: any) => {
     const formData = new FormData();
     formData.append('courseId', String(current.value.id));
     formData.append('file', options.file);
-    await uploadMaterial(formData);
-    ElMessage.success('上传成功');
+    const materialId = await uploadMaterial(formData);
+    ElMessage.success('上传成功，正在后台解析');
     await loadDetail();
+    pollParse(materialId);
 };
 
 const download = async (row: any) => {

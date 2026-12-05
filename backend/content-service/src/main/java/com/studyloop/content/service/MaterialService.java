@@ -23,4 +23,7 @@ public interface MaterialService {
 
     /** 请求 OCR：没配置引擎时返回失败任务，前端降级为图片浏览 */
     Map<String, Object> requestOcr(Long id);
+
+    /** 上传后的文字层解析状态（NONE/PENDING/RUNNING/SUCCESS/FAILED） */
+    Map<String, Object> parseStatus(Long id);
 }

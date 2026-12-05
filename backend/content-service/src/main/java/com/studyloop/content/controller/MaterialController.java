@@ -143,6 +143,12 @@ public class MaterialController {
         return Result.ok(pageService.search(id, keyword));
     }
 
+    @Operation(summary = "上传后的文字层解析状态")
+    @GetMapping("/{id}/parse-status")
+    public Result<Map<String, Object>> parseStatus(@PathVariable Long id) {
+        return Result.ok(materialService.parseStatus(id));
+    }
+
     @Operation(summary = "页面解析：逐页交给大模型，产出结构化内容与强调信号")
     @PostMapping("/{id}/parse")
     public Result<Map<String, Object>> parse(@PathVariable Long id) {
