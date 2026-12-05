@@ -112,7 +112,7 @@ async function main() {
 
     await step('管理员登录', async () => {
         await loginAsAdmin(page);
-        await expectVisible(page.getByText('还有'));
+        await expectVisible(page.getByText('学习日历'));
     });
 
     await step('侧栏导航', async () => {
@@ -121,9 +121,6 @@ async function main() {
     });
 
     await step('概览数据面板', async () => {
-        await expectVisible(page.getByText('可用题目'));
-        await expectVisible(page.getByText('最近 14 天'));
-        await expectVisible(page.getByText('开始复习'));
         assert.ok((await page.locator('.calendar-day').count()) >= 28, '概览应显示学习日历');
         await expectVisible(page.getByRole('button', { name: '新建课程' }));
         await expectVisible(page.getByRole('button', { name: '上传资料' }));
@@ -180,6 +177,9 @@ async function main() {
         await page.locator('.row').filter({ has: page.getByText('统计', { exact: true }) }).first().click();
         await page.waitForURL('**/#/stats');
         await expectVisible(page.getByText('知识点覆盖率'));
+        await expectVisible(page.getByText('最近 14 天趋势'));
+        await expectVisible(page.getByText('可用题目'));
+        await expectVisible(page.getByText('今天已复习'));
         assert.equal(await page.locator('.calendar-day').count(), 0, '日历已移到概览，不应在统计页重复');
     });
 
