@@ -13,6 +13,7 @@
 
     <modules>
         <module>study-loop-common</module>
+        <module>study-loop-contract</module>
         <module>study-loop-gateway</module>
         <module>user-service</module>
         <module>content-service</module>
@@ -95,6 +96,11 @@
             <dependency>
                 <groupId>com.studyloop</groupId>
                 <artifactId>study-loop-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.studyloop</groupId>
+                <artifactId>study-loop-contract</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
