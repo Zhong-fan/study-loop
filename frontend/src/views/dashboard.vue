@@ -6,7 +6,18 @@
                 <p class="text-xs text-ink-muted">{{ today }}</p>
                 <h1 class="mt-1 text-2xl font-semibold tracking-tight text-ink-strong">概览</h1>
             </div>
-            <span class="text-xs text-ink-muted">待复习 {{ dueCount }} 题</span>
+            <div class="flex items-center gap-3">
+                <select
+                    v-model.number="courseId"
+                    aria-label="选择课程"
+                    class="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink outline-none focus:border-brand"
+                    @change="load"
+                >
+                    <option :value="null">全部课程</option>
+                    <option v-for="c in courses" :key="c.id" :value="c.id">{{ c.name }}</option>
+                </select>
+                <span class="text-xs text-ink-muted">待复习 {{ dueCount }} 题</span>
+            </div>
         </div>
 
         <section class="rounded-xl border border-line bg-surface p-6">
@@ -17,7 +28,7 @@
             <p v-if="pendingCount" class="mt-2 text-sm text-ink-muted">{{ pendingCount }} 个知识点到期。</p>
             <div class="mt-5 flex items-center gap-3">
                 <RouterLink
-                    to="/practice"
+                    :to="practiceLink"
                     class="inline-flex h-9 items-center rounded-md bg-brand px-4 text-sm font-medium text-white no-underline hover:opacity-90"
                 >
                     开始复习
@@ -68,15 +79,19 @@
 <script setup lang="ts">
 import LoadError from '@/components/load-error.vue';
 import { computed, nextTick, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
-import { getDueQuestions, getOverview, getTrend } from '@/api';
+import { useRoute, useRouter } from 'vue-router';
+import { getCourses, getDueQuestions, getOverview, getTrend } from '@/api';
 import BaseChart from '@/components/base-chart.vue';
 
 const router = useRouter();
+const route = useRoute();
 const loading = ref(true);
 const loadError = ref('');
 const questions = ref<any[]>([]);
 const pending = ref<number[]>([]);
+const courses = ref<any[]>([]);
+const courseId = ref<number | null>(null);
+const courseInitialized = ref(false);
 const trend = ref<any[]>([]);
 const overview = ref<any>({
     totalQuestions: 0,
@@ -89,7 +104,7 @@ const overview = ref<any>({
 
 const goStats = async () => {
     const navigate = async () => {
-        await router.push('/stats');
+        await router.push({ path: '/stats', query: courseId.value ? { courseId: courseId.value } : {} });
         await nextTick();
     };
     const start = (document as any).startViewTransition;
@@ -106,6 +121,10 @@ const goStats = async () => {
 
 const dueCount = computed(() => questions.value.length);
 const pendingCount = computed(() => pending.value.length);
+const practiceLink = computed(() => ({
+    path: '/practice',
+    query: courseId.value ? { courseId: courseId.value } : {}
+}));
 
 const today = new Date().toLocaleDateString('zh-CN', {
     month: 'long',
@@ -163,10 +182,19 @@ const load = async () => {
     loading.value = true;
     loadError.value = '';
     try {
+        const data = await getCourses({ page: 1, size: 100 });
+        courses.value = data.records || [];
+        if (!courseInitialized.value) {
+            const queryCourse = Number(route.query.courseId || 0);
+            courseId.value = courses.value.some((c: any) => c.id === queryCourse)
+                ? queryCourse
+                : (courses.value[0]?.id ?? null);
+            courseInitialized.value = true;
+        }
         const [due, stats, trendData] = await Promise.all([
-            getDueQuestions(),
-            getOverview(),
-            getTrend(14)
+            getDueQuestions(20, courseId.value),
+            getOverview(courseId.value),
+            getTrend(14, courseId.value)
         ]);
         questions.value = due.questions || [];
         pending.value = due.pendingKnowledgeIds || [];

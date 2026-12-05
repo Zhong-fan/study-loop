@@ -209,8 +209,8 @@ public class MasteryServiceImpl implements MasteryService {
     }
 
     @Override
-    public List<MasteryVO> due(Long userId) {
-        String key = dueKey(userId);
+    public List<MasteryVO> due(Long userId, Long courseId) {
+        String key = dueKey(userId, courseId);
 
         // 先读缓存；Redis 出任何问题都退回数据库，不把缓存当唯一数据源
         if (cacheEnabled) {
@@ -226,6 +226,9 @@ public class MasteryServiceImpl implements MasteryService {
 
         QueryWrapper<Mastery> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
+        if (courseId != null) {
+            wrapper.eq("course_id", courseId);
+        }
         wrapper.le("next_review", LocalDate.now());
         wrapper.orderByAsc("next_review");
 
@@ -245,8 +248,8 @@ public class MasteryServiceImpl implements MasteryService {
         return result;
     }
 
-    private String dueKey(Long userId) {
-        return "cmmr:due:" + userId;
+    private String dueKey(Long userId, Long courseId) {
+        return "cmmr:due:" + userId + ":" + (courseId == null ? "all" : courseId);
     }
 
     private void evictDueCache(Long userId) {
@@ -254,16 +257,22 @@ public class MasteryServiceImpl implements MasteryService {
             return;
         }
         try {
-            redisTemplate.delete(dueKey(userId));
+            java.util.Set<String> keys = redisTemplate.keys("cmmr:due:" + userId + ":*");
+            if (keys != null && !keys.isEmpty()) {
+                redisTemplate.delete(keys);
+            }
         } catch (Exception e) {
             log.warn("清今日待练缓存失败: {}", e.getMessage());
         }
     }
 
     @Override
-    public List<MasteryVO> weak(Long userId) {
+    public List<MasteryVO> weak(Long userId, Long courseId) {
         QueryWrapper<Mastery> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
+        if (courseId != null) {
+            wrapper.eq("course_id", courseId);
+        }
         wrapper.lt("accuracy", 0.6);
         wrapper.orderByAsc("accuracy");
 
@@ -274,9 +283,12 @@ public class MasteryServiceImpl implements MasteryService {
         return result;
     }
     @Override
-    public List<MasteryVO> transfer(Long userId) {
+    public List<MasteryVO> transfer(Long userId, Long courseId) {
         QueryWrapper<Mastery> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
+        if (courseId != null) {
+            wrapper.eq("course_id", courseId);
+        }
         wrapper.eq("transfer_flag", 1);
         wrapper.orderByAsc("knowledge_id");
 
@@ -321,9 +333,12 @@ public class MasteryServiceImpl implements MasteryService {
     }
 
     @Override
-    public Map<String, Object> summary(Long userId) {
+    public Map<String, Object> summary(Long userId, Long courseId) {
         QueryWrapper<Mastery> wrapper = new QueryWrapper<>();
         wrapper.eq("user_id", userId);
+        if (courseId != null) {
+            wrapper.eq("course_id", courseId);
+        }
 
         long practiced = 0;
         long mastered = 0;

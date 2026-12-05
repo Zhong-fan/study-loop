@@ -14,19 +14,19 @@ public interface MasteryService {
     MasteryVO recordDetails(Long userId, Long courseId, Long attemptId, java.util.List<com.studyloop.insight.dto.AttemptRequest.Detail> details);
 
     /** 今天该复习的知识点 */
-    List<MasteryVO> due(Long userId);
+    List<MasteryVO> due(Long userId, Long courseId);
 
     /** 正确率低于 0.6 的，作为盲区清单 */
-    List<MasteryVO> weak(Long userId);
+    List<MasteryVO> weak(Long userId, Long courseId);
 
     /** 会背不会用：单点正确率高、综合得分低 */
-    List<MasteryVO> transfer(Long userId);
+    List<MasteryVO> transfer(Long userId, Long courseId);
 
     /** 覆盖率 = 已掌握知识点 / 课程知识点总数 */
     CoverageVO coverage(Long userId, Long courseId);
 
     /** 给练习服务的看板用：练过多少、掌握多少、今天到期多少 */
-    java.util.Map<String, Object> summary(Long userId);
+    java.util.Map<String, Object> summary(Long userId, Long courseId);
 
     /** 知识点删除后清掉它的掌握记录，避免覆盖率里出现孤儿数据 */
     void deleteByKnowledge(Long userId, Long knowledgeId);

@@ -1,5 +1,7 @@
 package com.studyloop.practice.service;
 
+import com.studyloop.practice.vo.CalendarDayVO;
+import com.studyloop.practice.vo.DailyStatsVO;
 import com.studyloop.practice.vo.StatsOverviewVO;
 import com.studyloop.practice.vo.TrendPointVO;
 import com.studyloop.practice.vo.WeakChapterVO;
@@ -11,9 +13,13 @@ import java.util.List;
  */
 public interface StatsService {
 
-    StatsOverviewVO overview();
+    StatsOverviewVO overview(Long courseId);
 
-    List<WeakChapterVO> weakChapters();
+    List<WeakChapterVO> weakChapters(Long courseId);
 
-    List<TrendPointVO> trend(int days);
+    List<TrendPointVO> trend(int days, Long courseId);
+
+    List<CalendarDayVO> calendar(String month, Long courseId);
+
+    DailyStatsVO daily(String date, Long courseId);
 }

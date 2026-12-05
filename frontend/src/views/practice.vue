@@ -9,8 +9,20 @@
             >
                 ← 概览
             </button>
-            <div v-if="questions.length && !finished" class="text-xs text-ink-muted">
-                第 {{ index + 1 }} / {{ questions.length }} 题 · 答对 {{ correct }} / {{ answered }}
+            <div class="flex items-center gap-3">
+                <select
+                    v-if="!singleQuestionId"
+                    v-model.number="courseId"
+                    aria-label="选择课程"
+                    class="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink outline-none focus:border-brand"
+                    @change="load"
+                >
+                    <option :value="null">全部课程</option>
+                    <option v-for="c in courses" :key="c.id" :value="c.id">{{ c.name }}</option>
+                </select>
+                <div v-if="questions.length && !finished" class="text-xs text-ink-muted">
+                    第 {{ index + 1 }} / {{ questions.length }} 题 · 答对 {{ correct }} / {{ answered }}
+                </div>
             </div>
         </header>
 
@@ -217,7 +229,7 @@ import LoadError from '@/components/load-error.vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { aiGradeQuestion, getDueQuestions, getQuestion, rateQuestion, submitQuestionAnswer } from '@/api';
+import { aiGradeQuestion, getCourses, getDueQuestions, getQuestion, rateQuestion, submitQuestionAnswer } from '@/api';
 import { http } from '@/utils/request';
 
 const router = useRouter();
@@ -227,6 +239,9 @@ const loading = ref(true);
 const loadError = ref('');
 const submitting = ref(false);
 const questions = ref<any[]>([]);
+const courses = ref<any[]>([]);
+const courseId = ref<number | null>(null);
+const courseInitialized = ref(false);
 const index = ref(0);
 const correct = ref(0);
 const answered = ref(0);
@@ -242,6 +257,7 @@ const grading = ref(false);
 const gradeResult = ref<any>(null);
 const startAt = ref(Date.now());
 
+const singleQuestionId = computed(() => Number(route.query.questionId || 0));
 const current = computed(() => questions.value[index.value] || {});
 const finished = computed(() => questions.value.length > 0 && index.value >= questions.value.length);
 
@@ -369,13 +385,25 @@ const load = async () => {
     loading.value = true;
     loadError.value = '';
     try {
-        const singleId = Number(route.query.questionId || 0);
+        const singleId = singleQuestionId.value;
         if (singleId) {
-            // 从错题本「重练」进来：只做这一道题
+            // 从错题本「重练」进来：只做这一道题，课程跟着题目走
             const detail = await getQuestion(singleId);
+            courseId.value = detail.courseId;
             questions.value = [{ ...detail, questionId: detail.id }];
         } else {
-            const data = await getDueQuestions();
+            if (!courses.value.length) {
+                const data = await getCourses({ page: 1, size: 100 });
+                courses.value = data.records || [];
+            }
+            if (!courseInitialized.value) {
+                const queryCourse = Number(route.query.courseId || 0);
+                courseId.value = courses.value.some((c: any) => c.id === queryCourse)
+                    ? queryCourse
+                    : (courses.value[0]?.id ?? null);
+                courseInitialized.value = true;
+            }
+            const data = await getDueQuestions(20, courseId.value);
             questions.value = data.questions || [];
         }
         index.value = 0;
