@@ -1,5 +1,6 @@
 <template>
     <div class="mx-auto max-w-3xl">
+        <LoadError v-if="loadError" :message="loadError" @retry="load" />
         <header class="mb-4 flex items-end justify-between">
             <div>
                 <h1 class="text-2xl font-semibold tracking-tight text-ink-strong">错题本</h1>
@@ -84,10 +85,12 @@
 </template>
 
 <script setup lang="ts">
+import LoadError from '@/components/load-error.vue';
 import { onMounted, ref } from 'vue';
 import { getCourses, getWrongQuestions } from '@/api';
 
 const loading = ref(true);
+const loadError = ref('');
 const rows = ref<any[]>([]);
 const open = ref<number | null>(null);
 const courses = ref<any[]>([]);
@@ -117,8 +120,11 @@ const toggle = (id: number) => {
 
 const load = async () => {
     loading.value = true;
+    loadError.value = '';
     try {
         rows.value = (await getWrongQuestions(courseId.value)) || [];
+    } catch (error: any) {
+        loadError.value = error?.message || '错题加载失败';
     } finally {
         loading.value = false;
     }
