@@ -9,6 +9,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -18,7 +20,9 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 登录校验。
@@ -33,10 +37,22 @@ public class AuthFilter implements GlobalFilter, Ordered {
 
     private static final Logger LOG = LoggerFactory.getLogger(AuthFilter.class);
 
-    private final ReactiveStringRedisTemplate redis;
+    private static final String INTERNAL_TOKEN = requireInternalToken();
 
-    public AuthFilter(ReactiveStringRedisTemplate redis) {
+    private static String requireInternalToken() {
+        String token = System.getenv("INTERNAL_TOKEN");
+        if (token == null || token.isBlank()) {
+            throw new IllegalStateException("INTERNAL_TOKEN 未配置，拒绝启动");
+        }
+        return token;
+    }
+
+    private final ReactiveStringRedisTemplate redis;
+    private final WebClient userService;
+
+    public AuthFilter(ReactiveStringRedisTemplate redis, WebClient.Builder webClientBuilder) {
         this.redis = redis;
+        this.userService = webClientBuilder.baseUrl("http://user-service").build();
     }
 
     /** 必须和 user-service 的 JwtHelper 用同一个 JWT_SECRET，否则验签失败 */
@@ -80,25 +96,46 @@ public class AuthFilter implements GlobalFilter, Ordered {
 
         // 先读原始头，再构建去掉伪造头的请求；withClientIp 会清空原请求的该头
         String contentOwner = exchange.getRequest().getHeaders().getFirst("X-Content-Owner-Id");
-        if ("ADMIN".equalsIgnoreCase(claims.role()) && isValidOwner(contentOwner)
-                && isContentModeBlocked(path)) {
+        boolean contentMode = "ADMIN".equalsIgnoreCase(claims.role()) && isValidOwner(contentOwner);
+        if (contentMode && isContentModeBlocked(path)) {
             return contentModeForbidden(exchange);
         }
-        ServerHttpRequest newRequest = withIdentity(exchange, claims, contentOwner);
 
-        // 版本号由 user-service 在禁用/改角色时递增；Redis 查不到时降级放行（兼容旧 token）
-        return redis.opsForValue().get("auth:ver:" + claims.userId())
-                .defaultIfEmpty("")
-                .flatMap(version -> {
-                    if (!version.isBlank() && !version.equals(String.valueOf(claims.version()))) {
-                        return reject(exchange);
-                    }
-                    return chain.filter(exchange.mutate().request(newRequest).build());
-                })
-                .onErrorResume(e -> {
-                    LOG.warn("检查 token 版本失败，降级放行 userId={}", claims.userId(), e);
-                    return chain.filter(exchange.mutate().request(newRequest).build());
-                });
+        // 目标 owner 必须存在且未禁用；校验失败直接拒绝，避免孤儿内容
+        Mono<Boolean> ownerAllowed = contentMode
+                ? userService.get()
+                    .uri("/api/internal/users/{id}/active", contentOwner.trim())
+                    .header("X-Internal-Token", INTERNAL_TOKEN)
+                    .retrieve()
+                    .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                    .map(body -> Integer.valueOf(0).equals(body.get("code"))
+                            && Boolean.TRUE.equals(body.get("data")))
+                    .timeout(Duration.ofSeconds(2))
+                    .onErrorResume(e -> {
+                        LOG.warn("校验内容模式目标用户失败 owner={}", contentOwner, e);
+                        return Mono.just(false);
+                    })
+                : Mono.just(true);
+
+        return ownerAllowed.flatMap(allowed -> {
+            if (!allowed) {
+                return contentOwnerInvalid(exchange);
+            }
+            ServerHttpRequest newRequest = withIdentity(exchange, claims, contentOwner);
+            // 版本号由 user-service 在禁用/改角色时递增；Redis 查不到时降级放行（兼容旧 token）
+            return redis.opsForValue().get("auth:ver:" + claims.userId())
+                    .defaultIfEmpty("")
+                    .flatMap(version -> {
+                        if (!version.isBlank() && !version.equals(String.valueOf(claims.version()))) {
+                            return reject(exchange);
+                        }
+                        return chain.filter(exchange.mutate().request(newRequest).build());
+                    })
+                    .onErrorResume(e -> {
+                        LOG.warn("检查 token 版本失败，降级放行 userId={}", claims.userId(), e);
+                        return chain.filter(exchange.mutate().request(newRequest).build());
+                    });
+        });
     }
 
     private ServerHttpRequest withIdentity(ServerWebExchange exchange, Claims claims, String contentOwner) {
@@ -158,6 +195,16 @@ public class AuthFilter implements GlobalFilter, Ordered {
                 || path.equals("/api/quizzes")
                 || path.startsWith("/api/insight/")
                 || path.equals("/api/insight");
+    }
+
+    private Mono<Void> contentOwnerInvalid(ServerWebExchange exchange) {
+        ServerHttpResponse response = exchange.getResponse();
+        response.setStatusCode(HttpStatus.FORBIDDEN);
+        response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        String body = "{\"code\":2004,\"message\":\"内容模式目标用户不存在或已禁用\",\"data\":null}";
+        DataBuffer buffer = response.bufferFactory()
+                .wrap(body.getBytes(StandardCharsets.UTF_8));
+        return response.writeWith(Mono.just(buffer));
     }
 
     private Mono<Void> contentModeForbidden(ServerWebExchange exchange) {
