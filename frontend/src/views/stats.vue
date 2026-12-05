@@ -30,7 +30,12 @@
                     </div>
                     <div class="flex items-center gap-4">
                         <div class="min-w-0 flex-1">
-                            <base-chart :option="coverageOption" height="200px" />
+                            <div class="coverage-ring" :style="coverageRingStyle">
+                                <div class="coverage-ring-hole">
+                                    <span class="coverage-ring-value">{{ coveragePercent }}%</span>
+                                    <span class="coverage-ring-label">已掌握</span>
+                                </div>
+                            </div>
                         </div>
                         <div class="w-36 shrink-0 space-y-2 text-xs">
                             <div class="flex items-center gap-2">
@@ -52,7 +57,11 @@
                 </section>
 
                 <section class="rounded-xl border border-line bg-surface p-4 lg:col-span-7">
-                    <h2 class="mb-3 text-sm font-medium text-ink">最近 30 天趋势</h2>
+                    <div class="mb-3 flex items-center gap-3">
+                        <h2 class="mr-auto text-sm font-medium text-ink">最近 30 天趋势</h2>
+                        <span class="flex items-center gap-1 text-xs text-ink-muted"><span class="size-2 rounded-sm bg-[#dbe4ff]"></span>复习次数</span>
+                        <span class="flex items-center gap-1 text-xs text-ink-muted"><span class="size-2 rounded-full bg-[#4c6ef5]"></span>正确率</span>
+                    </div>
                     <base-chart :option="trendOption" height="240px" />
                 </section>
             </div>
@@ -187,40 +196,20 @@ const statCards = computed(() => [
     }
 ]);
 
-const coverageOption = computed(() => {
+const coveragePercent = computed(() => {
     const total = coverage.value.totalKnowledge;
-    const mastered = coverage.value.mastered;
-    const rest = Math.max(total - mastered, 0);
-
-    return {
-        tooltip: { trigger: 'item', formatter: '{b}: {c}' },
-        series: [
-            {
-                type: 'pie',
-                radius: ['62%', '82%'],
-                avoidLabelOverlap: false,
-                itemStyle: { borderRadius: 6, borderColor: '#ffffff', borderWidth: 2 },
-                label: {
-                    show: true,
-                    position: 'center',
-                    formatter: total === 0 ? '暂无数据' : `${Math.round((mastered / total) * 100)}%`,
-                    fontSize: 22,
-                    fontWeight: 700,
-                    color: '#1f2937'
-                },
-                emphasis: { label: { show: true } },
-                data: [
-                    { value: mastered, name: '已掌握', itemStyle: { color: '#4c6ef5' } },
-                    { value: rest, name: '未掌握', itemStyle: { color: '#dbe4ff' } }
-                ]
-            }
-        ]
-    };
+    if (!total) {
+        return 0;
+    }
+    return Math.round((coverage.value.mastered / total) * 100);
 });
+
+const coverageRingStyle = computed(() => ({
+    background: `conic-gradient(#4c6ef5 0 ${coveragePercent.value}%, #dbe4ff ${coveragePercent.value}% 100%)`
+}));
 
 const trendOption = computed(() => ({
     tooltip: { trigger: 'axis' },
-    legend: { data: ['复习次数', '正确率'], left: 0, top: 0, itemWidth: 12, textStyle: { fontSize: 12 } },
     grid: { left: 8, right: 16, top: 40, bottom: 8, containLabel: true },
     xAxis: {
         type: 'category',
@@ -363,3 +352,35 @@ const reload = async () => {
 
 onMounted(reload);
 </script>
+
+<style scoped>
+.coverage-ring {
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    flex: none;
+}
+.coverage-ring-hole {
+    width: 108px;
+    height: 108px;
+    border-radius: 50%;
+    background: var(--color-surface);
+    display: grid;
+    place-items: center;
+    align-content: center;
+    border: 1px solid var(--color-line-soft);
+}
+.coverage-ring-value {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--color-ink-strong);
+    line-height: 1.1;
+}
+.coverage-ring-label {
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--color-ink-muted);
+}
+</style>
