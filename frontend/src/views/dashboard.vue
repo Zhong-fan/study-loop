@@ -20,6 +20,8 @@
             </div>
         </div>
 
+        <StudyCalendar :course-id="courseId" class="mb-4" />
+
         <section class="rounded-xl border border-line bg-surface p-6">
             <p class="text-sm text-ink-muted">今天</p>
             <h2 class="mt-2 text-3xl font-semibold tracking-tight text-ink-strong">
@@ -74,7 +76,6 @@
             <p v-else class="py-10 text-center text-sm text-ink-muted">还没有复习记录。</p>
         </section>
 
-        <StudyCalendar :course-id="courseId" class="mt-4" />
     </div>
 </template>
 
