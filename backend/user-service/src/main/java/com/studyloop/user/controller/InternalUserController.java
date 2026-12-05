@@ -23,6 +23,12 @@ public class InternalUserController {
         this.userMapper = userMapper;
     }
 
+    @GetMapping("/{id}/active")
+    public Result<Boolean> isActive(@PathVariable Long id) {
+        User user = userMapper.selectById(id);
+        return Result.ok(user != null && !Integer.valueOf(1).equals(user.getDeleted()));
+    }
+
     @GetMapping("/{id}/admin")
     public Result<Boolean> isAdmin(@PathVariable Long id) {
         User user = userMapper.selectById(id);

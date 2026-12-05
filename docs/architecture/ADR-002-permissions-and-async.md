@@ -166,7 +166,7 @@ PENDING -> RUNNING -> SUCCESS
 | 交卷/Review/CourseAssessment 的远程调用已移出长事务 | ✅ |
 | 手动 AI 页面解析改为 `PAGE_AI_PARSE` 任务，前端轮询 | ✅ |
 | 内容模式组卷/交卷/复习只读 | ⏳ 未实现；当前仍用管理员自己的数据 |
-| 目标 owner 存在性/禁用校验 | ⏳ 未实现（当前只校验数字） |
+| 目标 owner 存在性/禁用校验 | ✅ 网关调 user-service `/api/internal/users/{id}/active` |
 | 权限矩阵集成测试 | ⏳ 未实现（仅有 UserContext/UserInterceptor 单测） |
 
 ## 3. 后果
