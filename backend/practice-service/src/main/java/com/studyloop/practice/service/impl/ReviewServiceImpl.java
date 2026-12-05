@@ -29,7 +29,8 @@ import com.studyloop.practice.vo.DueQuestionVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -61,6 +62,7 @@ public class ReviewServiceImpl implements ReviewService {
     private final InsightClient insightClient;
     private final AiGradeClient aiGradeClient;
     private final QuestionRubricMapper rubricMapper;
+    private final PlatformTransactionManager transactionManager;
 
     public ReviewServiceImpl(QuestionMapper questionMapper,
                              AttemptMapper attemptMapper,
@@ -68,7 +70,8 @@ public class ReviewServiceImpl implements ReviewService {
                              QuestionKnowledgeMapper questionKnowledgeMapper,
                              InsightClient insightClient,
                              AiGradeClient aiGradeClient,
-                             QuestionRubricMapper rubricMapper) {
+                             QuestionRubricMapper rubricMapper,
+                             PlatformTransactionManager transactionManager) {
         this.questionMapper = questionMapper;
         this.attemptMapper = attemptMapper;
         this.attemptDetailMapper = attemptDetailMapper;
@@ -76,6 +79,7 @@ public class ReviewServiceImpl implements ReviewService {
         this.insightClient = insightClient;
         this.aiGradeClient = aiGradeClient;
         this.rubricMapper = rubricMapper;
+        this.transactionManager = transactionManager;
     }
 
     @Override
@@ -142,7 +146,6 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
-    @Transactional
     public AnswerResultVO answerQuestion(Long questionId, List<String> answer, Long costMs) {
         Question question = findOwned(questionId);
         if (!AnswerJudge.autoGradable(question.getType())) {
@@ -164,7 +167,6 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
-    @Transactional
     public AnswerResultVO rateQuestion(Long questionId, int rating, Long costMs) {
         Question question = findOwned(questionId);
         double score = rating == 2 ? 1.0 : (rating == 1 ? 0.5 : 0);
@@ -184,24 +186,30 @@ public class ReviewServiceImpl implements ReviewService {
         attempt.setGrader(grader);
         attempt.setCostMs(costMs);
         attempt.setAnsweredAt(LocalDateTime.now());
-        attemptMapper.insert(attempt);
+        attempt.setSynced(0);
 
         // 把这道题的得分拆到每个知识点：单点题记 surface，多知识点题记 deep
         List<QuestionKnowledge> links = questionKnowledgeMapper.selectList(
                 new QueryWrapper<QuestionKnowledge>().eq("question_id", question.getId()));
         List<AttemptPayload.Detail> details = buildDetails(question, links, score);
-        for (AttemptPayload.Detail detail : details) {
-            AttemptDetail row = new AttemptDetail();
-            row.setAttemptId(attempt.getId());
-            row.setKnowledgeId(detail.knowledgeId());
-            row.setQuestionType(question.getType());
-            row.setContext(detail.context());
-            row.setWeight(detail.weight());
-            row.setScore(detail.score());
-            attemptDetailMapper.insert(row);
-        }
 
-        // attempt 已经是事实；掌握度是投影，失败只标记，下次重试
+        // 只把 attempt + details 放进短事务；远程投影在提交后单独做
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        template.executeWithoutResult(status -> {
+            attemptMapper.insert(attempt);
+            for (AttemptPayload.Detail detail : details) {
+                AttemptDetail row = new AttemptDetail();
+                row.setAttemptId(attempt.getId());
+                row.setKnowledgeId(detail.knowledgeId());
+                row.setQuestionType(question.getType());
+                row.setContext(detail.context());
+                row.setWeight(detail.weight());
+                row.setScore(detail.score());
+                attemptDetailMapper.insert(row);
+            }
+        });
+
+        // attempt 已经提交；掌握度是投影，失败只标记，下次重试
         LocalDate next = LocalDate.now().plusDays(1);
         boolean synced = true;
         if (!details.isEmpty()) {
