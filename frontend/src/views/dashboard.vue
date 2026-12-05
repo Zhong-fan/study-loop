@@ -17,6 +17,20 @@
                     <option v-for="c in courses" :key="c.id" :value="c.id">{{ c.name }}</option>
                 </select>
                 <span class="text-xs text-ink-muted">待复习 {{ dueCount }} 题</span>
+                <button
+                    type="button"
+                    class="rounded-md border border-line bg-surface px-3 py-1.5 text-xs text-ink hover:bg-surface-2"
+                    @click="router.push({ path: '/courses', query: { create: '1' } })"
+                >
+                    新建课程
+                </button>
+                <button
+                    type="button"
+                    class="rounded-md bg-brand px-3 py-1.5 text-xs text-white hover:opacity-90"
+                    @click="goUpload"
+                >
+                    上传资料
+                </button>
             </div>
         </div>
 
@@ -129,6 +143,16 @@ const practiceLink = computed(() => ({
     path: '/practice',
     query: courseId.value ? { courseId: courseId.value } : {}
 }));
+
+const uploadCourseId = computed(() => courseId.value || courses.value[0]?.id || null);
+
+const goUpload = () => {
+    if (!uploadCourseId.value) {
+        router.push({ path: '/courses', query: { create: '1' } });
+        return;
+    }
+    router.push({ path: '/courses', query: { upload: uploadCourseId.value } });
+};
 
 const today = new Date().toLocaleDateString('zh-CN', {
     month: 'long',
