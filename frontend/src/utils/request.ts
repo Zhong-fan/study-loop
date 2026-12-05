@@ -61,13 +61,13 @@ service.interceptors.response.use(
 
 /** 转一层类型，避免每个页面都写 AxiosResponse 断言 */
 export const http = {
-    get: (url: string, params?: object) =>
-        service.get(url, { params }) as unknown as Promise<any>,
-    post: (url: string, data?: object, config?: AxiosRequestConfig) =>
-        service.post(url, data, config) as unknown as Promise<any>,
-    put: (url: string, data?: object) =>
-        service.put(url, data) as unknown as Promise<any>,
-    delete: (url: string) => service.delete(url) as unknown as Promise<any>
+    get: <T = any>(url: string, params?: object) =>
+        service.get(url, { params }) as unknown as Promise<T>,
+    post: <T = any>(url: string, data?: object, config?: AxiosRequestConfig) =>
+        service.post(url, data, config) as unknown as Promise<T>,
+    put: <T = any>(url: string, data?: object) =>
+        service.put(url, data) as unknown as Promise<T>,
+    delete: <T = any>(url: string) => service.delete(url) as unknown as Promise<T>
 };
 
 /**
