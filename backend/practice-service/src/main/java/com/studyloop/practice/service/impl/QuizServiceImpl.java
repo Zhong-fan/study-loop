@@ -26,6 +26,8 @@ import com.studyloop.practice.vo.QuizResultVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -298,6 +300,8 @@ public class QuizServiceImpl implements QuizService {
         double possible = 0;
         int correctCount = 0;
         List<QuizResultVO.Item> resultItems = new ArrayList<>();
+        // 复习回流放到事务提交后，避免 20 题在同一个事务里做 20 次远程调用
+        List<long[]> reviewAfterCommit = new ArrayList<>();
 
         for (QuizItem item : items) {
             Question question = questionMap.get(item.getQuestionId());
@@ -325,8 +329,8 @@ public class QuizServiceImpl implements QuizService {
             answer.setCreatedAt(LocalDateTime.now());
             quizAnswerMapper.insert(answer);
 
-            // 回流：这次答得怎么样，直接决定这张卡下次什么时候复习
-            applyToKnowledge(question.getId(), score);
+            // 先记下，等答案和 quiz 状态提交后再回流
+            reviewAfterCommit.add(new long[]{question.getId(), Math.round(score * 100)});
 
             QuizResultVO.Item resultItem = new QuizResultVO.Item();
             resultItem.setQuestionId(question.getId());
@@ -345,6 +349,8 @@ public class QuizServiceImpl implements QuizService {
         quiz.setSubmittedAt(LocalDateTime.now());
         quizMapper.updateById(quiz);
 
+        applyReviewsAfterCommit(reviewAfterCommit);
+
         QuizResultVO vo = new QuizResultVO();
         vo.setQuizId(quizId);
         vo.setScore(quiz.getScore());
@@ -354,6 +360,24 @@ public class QuizServiceImpl implements QuizService {
         vo.setCorrectCount(correctCount);
         vo.setItems(resultItems);
         return vo;
+    }
+
+    private void applyReviewsAfterCommit(List<long[]> reviews) {
+        Runnable apply = () -> {
+            for (long[] review : reviews) {
+                applyToKnowledge(review[0], review[1] / 100.0);
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    apply.run();
+                }
+            });
+        } else {
+            apply.run();
+        }
     }
 
     /** 把一道题的得分换算成复习评分，交给复习服务统一排期 */
