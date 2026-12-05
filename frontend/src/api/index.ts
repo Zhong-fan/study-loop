@@ -5,6 +5,7 @@ import type {
     AnswerResult,
     Chapter,
     Course,
+    DayDetail,
     DueQueue,
     GenerateResult,
     Knowledge,
@@ -114,6 +115,11 @@ export const rateQuestion = (questionId: number, rating: number, costMs: number)
 /** 统计 */
 export const getOverview = () => http.get<Overview>('/review/stats/overview');
 export const getTrend = (days = 30) => http.get<TrendPoint[]>('/review/stats/trend', { days });
+
+export const getCalendar = (from: string, to: string) =>
+    http.get<TrendPoint[]>('/review/stats/calendar', { from, to });
+
+export const getDayDetail = (date: string) => http.get<DayDetail>('/review/stats/day', { date });
 
 /** 自测组卷 */
 export const createQuiz = (data: { courseId: number; count?: number; title?: string; blueprint?: any }) =>
