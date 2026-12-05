@@ -1,5 +1,6 @@
 <template>
     <div class="mx-auto max-w-3xl space-y-4">
+        <LoadError v-if="loadError" :message="loadError" @retry="reload" />
         <div>
             <h1 class="text-2xl font-semibold tracking-tight text-ink-strong">预测卷</h1>
             <p class="mt-1 text-sm text-ink-muted">按重点标注、例题、重复出现和原文依据排序。</p>
@@ -72,6 +73,7 @@
 
 
 <script setup lang="ts">
+import LoadError from '@/components/load-error.vue';
 import { computed, onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { getCourses, getPredict } from '@/api';
@@ -80,6 +82,7 @@ const courses = ref<any[]>([]);
 const courseId = ref<number | null>(null);
 const size = ref(10);
 const loading = ref(false);
+const loadError = ref('');
 const items = ref<any[]>([]);
 
 const lowConfidence = computed(() => items.value.some((item) => !item.evidenceQuote));
@@ -89,12 +92,15 @@ const typeText = (type: string) =>
 
 const build = async () => {
     loading.value = true;
+    loadError.value = '';
     try {
         const data = await getPredict(courseId.value as number, size.value);
         items.value = data.items || [];
         if (items.value.length === 0) {
             ElMessage.warning(data.message || '还没有可用的题目，先去 AI 出题');
         }
+    } catch (error: any) {
+        loadError.value = error?.message || '预测卷加载失败';
     } finally {
         loading.value = false;
     }
@@ -107,12 +113,19 @@ const load = async () => {
     }
 };
 
-onMounted(async () => {
-    const data = await getCourses({ page: 1, size: 100 });
-    courses.value = data.records;
-    if (courses.value.length > 0) {
-        courseId.value = courses.value[0].id;
-        await build();
+const reload = async () => {
+    loadError.value = '';
+    try {
+        const data = await getCourses({ page: 1, size: 100 });
+        courses.value = data.records;
+        if (courses.value.length > 0) {
+            courseId.value = courses.value[0].id;
+            await build();
+        }
+    } catch (error: any) {
+        loadError.value = error?.message || '课程或预测卷加载失败';
     }
-});
+};
+
+onMounted(reload);
 </script>

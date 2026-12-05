@@ -1,5 +1,6 @@
 <template>
     <div class="mx-auto max-w-5xl">
+        <LoadError v-if="loadError" :message="loadError" @retry="reload" />
         <div class="mb-4 flex flex-wrap items-center gap-2">
             <h1 class="mr-auto text-base font-semibold text-ink-strong">真题</h1>
             <el-select v-model="courseId" placeholder="选择课程" style="width: 180px" @change="load">
@@ -102,6 +103,7 @@
 </template>
 
 <script setup lang="ts">
+import LoadError from '@/components/load-error.vue';
 import { onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
@@ -118,6 +120,7 @@ const courses = ref<any[]>([]);
 const courseId = ref<number | null>(null);
 const exams = ref<any[]>([]);
 const loading = ref(false);
+const loadError = ref('');
 
 const createVisible = ref(false);
 const importVisible = ref(false);
@@ -137,8 +140,11 @@ const load = async () => {
         return;
     }
     loading.value = true;
+    loadError.value = '';
     try {
         exams.value = await getExams(courseId.value);
+    } catch (error: any) {
+        loadError.value = error?.message || '真题加载失败';
     } finally {
         loading.value = false;
     }
@@ -196,12 +202,19 @@ const remove = async (row: any) => {
     await load();
 };
 
-onMounted(async () => {
-    const data = await getCourses({ page: 1, size: 50 });
-    courses.value = data.records || [];
-    courseId.value = courses.value[0]?.id ?? null;
-    await load();
-});
+const reload = async () => {
+    loadError.value = '';
+    try {
+        const data = await getCourses({ page: 1, size: 50 });
+        courses.value = data.records || [];
+        courseId.value = courses.value[0]?.id ?? null;
+        await load();
+    } catch (error: any) {
+        loadError.value = error?.message || '课程或真题加载失败';
+    }
+};
+
+onMounted(reload);
 </script>
 
 <style scoped>

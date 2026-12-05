@@ -1,5 +1,6 @@
 <template>
     <div class="space-y-4">
+        <LoadError v-if="loadError" :message="loadError" @retry="reload" />
         <section class="rounded-xl border border-line bg-surface p-4">
             <div class="flex flex-wrap items-center gap-3">
                 <el-select v-model="courseId" placeholder="选择课程" class="w-52">
@@ -98,6 +99,7 @@
 </template>
 
 <script setup lang="ts">
+import LoadError from '@/components/load-error.vue';
 import { onMounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { createQuiz, getAssessment, getCourses, getQuiz, submitQuiz } from '@/api';
@@ -107,6 +109,7 @@ const courseId = ref<number | null>(null);
 const count = ref(10);
 const mode = ref<'quick' | 'exam'>('quick');
 const loading = ref(false);
+const loadError = ref('');
 const submitting = ref(false);
 const quiz = ref<any>(null);
 const result = ref<any>(null);
@@ -219,9 +222,16 @@ const reset = () => {
     result.value = null;
 };
 
-onMounted(async () => {
-    const data = await getCourses({ page: 1, size: 100 });
-    courses.value = data.records;
-    courseId.value = data.records[0]?.id ?? null;
-});
+const reload = async () => {
+    loadError.value = '';
+    try {
+        const data = await getCourses({ page: 1, size: 100 });
+        courses.value = data.records;
+        courseId.value = data.records[0]?.id ?? null;
+    } catch (error: any) {
+        loadError.value = error?.message || '课程加载失败';
+    }
+};
+
+onMounted(reload);
 </script>
