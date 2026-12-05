@@ -46,13 +46,18 @@ async function loginAsAdmin(target) {
 }
 
 async function main() {
-    try {
-        browser = await chromium.launch({ channel: 'msedge', headless: true });
-    } catch {
-        browser = await chromium.launch({
-            executablePath: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-            headless: true
-        });
+    if (process.env.E2E_USE_BUNDLED === '1') {
+        // CI 用 `npx playwright install chromium` 装好的浏览器，不依赖 Edge
+        browser = await chromium.launch({ headless: true });
+    } else {
+        try {
+            browser = await chromium.launch({ channel: 'msedge', headless: true });
+        } catch {
+            browser = await chromium.launch({
+                executablePath: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+                headless: true
+            });
+        }
     }
 
     const guest = await browser.newContext({ viewport: { width: 1440, height: 900 } });
