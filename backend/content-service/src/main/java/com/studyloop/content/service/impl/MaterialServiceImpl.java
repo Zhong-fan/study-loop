@@ -10,7 +10,7 @@ import com.studyloop.content.entity.Task;
 import com.studyloop.content.mapper.CourseMapper;
 import com.studyloop.content.mapper.MaterialMapper;
 import com.studyloop.content.mapper.TaskMapper;
-import com.studyloop.content.service.MaterialPageService;
+import com.studyloop.content.service.MaterialParseTaskService;
 import com.studyloop.content.service.MaterialService;
 import com.studyloop.content.storage.FileStorage;
 import com.studyloop.content.storage.LocalFileStorage;
@@ -46,18 +46,18 @@ public class MaterialServiceImpl implements MaterialService {
     private final MaterialMapper materialMapper;
     private final CourseMapper courseMapper;
     private final FileStorage fileStorage;
-    private final MaterialPageService pageService;
+    private final MaterialParseTaskService parseTaskService;
     private final TaskMapper taskMapper;
 
     public MaterialServiceImpl(MaterialMapper materialMapper,
                                CourseMapper courseMapper,
                                FileStorage fileStorage,
-                               MaterialPageService pageService,
+                               MaterialParseTaskService parseTaskService,
                                TaskMapper taskMapper) {
         this.materialMapper = materialMapper;
         this.courseMapper = courseMapper;
         this.fileStorage = fileStorage;
-        this.pageService = pageService;
+        this.parseTaskService = parseTaskService;
         this.taskMapper = taskMapper;
     }
 
@@ -91,20 +91,9 @@ public class MaterialServiceImpl implements MaterialService {
 
         materialMapper.insert(material);
 
-        // PDF / PPT 顺手抽一次文字；解析失败不影响上传结果，只记日志，并把失败写进任务表
+        // 文字层解析改为后台任务：上传只落文件，避免大 PDF/PPT 撞上网关超时
         if ("pdf".equals(extension) || "ppt".equals(extension) || "pptx".equals(extension)) {
-            Task task = startParseTask(course.getUserId(), material.getId());
-            try (InputStream in = fileStorage.open(fileKey)) {
-                if ("pdf".equals(extension)) {
-                    pageService.parsePdf(material.getId(), course.getUserId(), in);
-                } else {
-                    pageService.parsePpt(material.getId(), course.getUserId(), in, extension);
-                }
-                finishTask(task, null);
-            } catch (Exception e) {
-                log.warn("资料解析失败，materialId={}", material.getId(), e);
-                finishTask(task, e.getMessage());
-            }
+            parseTaskService.start(course.getUserId(), material.getId());
         }
 
         return material.getId();
@@ -188,25 +177,9 @@ public class MaterialServiceImpl implements MaterialService {
         return material;
     }
 
-    /** 解析开始：建一条 RUNNING 任务，失败也能在表里看到 */
-    private Task startParseTask(Long userId, Long materialId) {
-        Task task = new Task();
-        task.setUserId(userId);
-        task.setMaterialId(materialId);
-        task.setType("PARSE");
-        task.setStatus("RUNNING");
-        task.setRetryCount(0);
-        task.setCreatedAt(LocalDateTime.now());
-        task.setUpdatedAt(LocalDateTime.now());
-        taskMapper.insert(task);
-        return task;
-    }
-
-    private void finishTask(Task task, String error) {
-        task.setStatus(error == null ? "SUCCESS" : "FAILED");
-        task.setErrorMsg(error == null ? null : error.substring(0, Math.min(error.length(), 250)));
-        task.setUpdatedAt(LocalDateTime.now());
-        taskMapper.updateById(task);
+    @Override
+    public Map<String, Object> parseStatus(Long id) {
+        return parseTaskService.latest(UserContext.requireContentOwnerId(), id);
     }
 
     private String removeExtension(String fileName) {

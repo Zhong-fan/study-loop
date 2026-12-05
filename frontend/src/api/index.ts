@@ -31,6 +31,8 @@ export const deleteChapter = (id: number) => http.delete(`/chapters/${id}`);
 /** 资料 */
 export const getMaterials = (courseId: number) => http.get('/materials', { courseId });
 
+export const getMaterialParseStatus = (id: number) => http.get(`/materials/${id}/parse-status`);
+
 export const getAssessment = (courseId: number) => http.get(`/courses/${courseId}/assessment`);
 
 export const extractAssessment = (courseId: number, materialId: number) =>
