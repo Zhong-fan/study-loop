@@ -229,7 +229,8 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
-          nohup npm run dev -- --host 127.0.0.1 > /tmp/vite.log 2>&1 &
+          npm run build
+          nohup npm run preview -- --host 127.0.0.1 --port 5173 > /tmp/vite.log 2>&1 &
           for i in $(seq 1 60); do
             curl -fsS http://127.0.0.1:5173/ >/dev/null 2>&1 && break
             sleep 2
