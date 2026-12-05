@@ -125,6 +125,8 @@ async function main() {
         await expectVisible(page.getByText('最近 14 天'));
         await expectVisible(page.getByText('开始复习'));
         assert.ok((await page.locator('.calendar-day').count()) >= 28, '概览应显示学习日历');
+        await expectVisible(page.getByRole('button', { name: '新建课程' }));
+        await expectVisible(page.getByRole('button', { name: '上传资料' }));
     });
 
     await step('导航到做题页', async () => {

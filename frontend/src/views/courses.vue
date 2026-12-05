@@ -42,6 +42,9 @@
                                 <button type="button" class="mr-2 text-xs text-brand hover:underline" @click="openDetail(row, $event)">
                                     章节与资料
                                 </button>
+                                <button type="button" class="mr-2 text-xs text-brand hover:underline" @click="openUpload(row)">
+                                    上传
+                                </button>
                                 <button type="button" class="mr-2 text-xs text-ink-muted hover:underline" @click="openEdit(row)">编辑</button>
                                 <button type="button" class="text-xs text-danger hover:underline" @click="remove(row)">删除</button>
                             </td>
@@ -171,6 +174,7 @@
                 </el-table-column>
             </el-table>
 
+            <div ref="materialSection">
             <h4 style="margin-top: 24px">资料</h4>
             <el-upload :show-file-list="false" :http-request="doUpload" style="margin-bottom: 10px">
                 <el-button type="primary">上传课件</el-button>
@@ -201,6 +205,7 @@
                     </template>
                 </el-table-column>
             </el-table>
+            </div>
         </el-drawer>
 
         <!-- 资料文字：PDF 解析结果，可搜索 -->
@@ -264,7 +269,7 @@
 <script setup lang="ts">
 import LoadError from '@/components/load-error.vue';
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { downloadFile, openBlob } from '@/utils/request';
 import {
@@ -307,6 +312,7 @@ const formVisible = ref(false);
 const form = reactive<any>({ id: null, name: '', description: '' });
 
 const detailVisible = ref(false);
+const materialSection = ref<HTMLElement | null>(null);
 const current = ref<any>(null);
 const chapters = ref<any[]>([]);
 const materials = ref<any[]>([]);
@@ -406,6 +412,7 @@ const pageKeyword = ref('');
 const selectedText = ref('');
 const selectedPage = ref(0);
 const router = useRouter();
+const route = useRoute();
 
 /** 鼠标在页文本上松开时，看看有没有选中文字 */
 const onSelect = (pageNo: number) => {
@@ -616,6 +623,12 @@ const pollParse = async (materialId: number) => {
     }
 };
 
+const openUpload = async (row: any) => {
+    await openDetail(row);
+    await nextTick();
+    setTimeout(() => materialSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 250);
+};
+
 const loadDetail = async () => {
     chapters.value = await getChapters(current.value.id);
     materials.value = await getMaterials(current.value.id);
@@ -776,7 +789,20 @@ const removeMaterial = async (row: any) => {
     await loadDetail();
 };
 
-onMounted(load);
+onMounted(async () => {
+    await load();
+    const uploadId = Number(route.query.upload || 0);
+    if (route.query.create) {
+        openCreate();
+        return;
+    }
+    if (uploadId) {
+        const row = courses.value.find((item: any) => item.id === uploadId);
+        if (row) {
+            await openUpload(row);
+        }
+    }
+});
 
 onBeforeUnmount(() => {
     // 离开页面后停止异步抽取轮询
