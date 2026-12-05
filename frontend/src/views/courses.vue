@@ -286,7 +286,6 @@ import {
     getMaterials,
     getMaterialParseStatus,
     getPageParseTask,
-    extractKnowledge,
     extractKnowledgeAsync,
     getKnowledgeTask,
     parseMaterial,

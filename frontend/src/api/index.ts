@@ -1,37 +1,60 @@
 import { downloadFile, http } from '@/utils/request';
+import type {
+    AiConfig,
+    AiStatus,
+    AnswerResult,
+    Chapter,
+    Course,
+    DueQueue,
+    GenerateResult,
+    Knowledge,
+    KnowledgeEvidence,
+    LoginResult,
+    Material,
+    MaterialPage,
+    Overview,
+    PageResult,
+    PageSearchHit,
+    ParseStatus,
+    Question,
+    QuizDetail,
+    QuizResult,
+    TrendPoint,
+    User
+} from './types';
 
 /** 账号 */
 export const login = (data: { username: string; password: string }) =>
-    http.post('/auth/login', data);
+    http.post<LoginResult>('/auth/login', data);
 
 export const register = (data: { username: string; password: string; nickname?: string }) =>
-    http.post('/auth/register', data);
+    http.post<number>('/auth/register', data);
 
 /** 课程 */
 export const getCourses = (params: { page: number; size: number; keyword?: string }) =>
-    http.get('/courses', params);
+    http.get<PageResult<Course>>('/courses', params);
 
-export const createCourse = (data: object) => http.post('/courses', data);
+export const createCourse = (data: object) => http.post<number>('/courses', data);
 
-export const updateCourse = (id: number, data: object) => http.put(`/courses/${id}`, data);
+export const updateCourse = (id: number, data: object) => http.put<void>(`/courses/${id}`, data);
 
-export const deleteCourse = (id: number) => http.delete(`/courses/${id}`);
+export const deleteCourse = (id: number) => http.delete<void>(`/courses/${id}`);
 
 /** 章节 */
-export const getChapters = (courseId: number) => http.get(`/courses/${courseId}/chapters`);
+export const getChapters = (courseId: number) => http.get<Chapter[]>(`/courses/${courseId}/chapters`);
 
 export const createChapter = (courseId: number, data: object) =>
-    http.post(`/courses/${courseId}/chapters`, data);
+    http.post<number>(`/courses/${courseId}/chapters`, data);
 
 export const updateChapter = (id: number, data: { title: string; sort?: number }) =>
-    http.put(`/chapters/${id}`, data);
+    http.put<void>(`/chapters/${id}`, data);
 
-export const deleteChapter = (id: number) => http.delete(`/chapters/${id}`);
+export const deleteChapter = (id: number) => http.delete<void>(`/chapters/${id}`);
 
 /** 资料 */
-export const getMaterials = (courseId: number) => http.get('/materials', { courseId });
+export const getMaterials = (courseId: number) => http.get<Material[]>('/materials', { courseId });
 
-export const getMaterialParseStatus = (id: number) => http.get(`/materials/${id}/parse-status`);
+export const getMaterialParseStatus = (id: number) => http.get<ParseStatus>(`/materials/${id}/parse-status`);
 
 export const getAssessment = (courseId: number) => http.get(`/courses/${courseId}/assessment`);
 
@@ -39,17 +62,17 @@ export const extractAssessment = (courseId: number, materialId: number) =>
     http.post(`/courses/${courseId}/assessment/extract`, {}, { params: { materialId }, timeout: 300000 });
 
 export const uploadMaterial = (form: FormData) =>
-    http.post('/materials', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 });
+    http.post<number>('/materials', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 });
 
-export const deleteMaterial = (id: number) => http.delete(`/materials/${id}`);
+export const deleteMaterial = (id: number) => http.delete<void>(`/materials/${id}`);
 
-export const getMaterialPages = (id: number) => http.get(`/materials/${id}/pages`);
+export const getMaterialPages = (id: number) => http.get<MaterialPage[]>(`/materials/${id}/pages`);
 
 export const searchMaterial = (id: number, keyword: string) =>
-    http.get(`/materials/${id}/search`, { keyword });
+    http.get<PageSearchHit[]>(`/materials/${id}/search`, { keyword });
 
 /** 题目 */
-export const getQuestions = (params: object) => http.get('/questions', params);
+export const getQuestions = (params: object) => http.get<PageResult<Question>>('/questions', params);
 
 export const importQuestions = (form: FormData) => http.post('/questions/import/excel', form);
 export const exportQuestions = (params: { courseId?: number | null; type?: string | null }) => {
@@ -61,56 +84,56 @@ export const exportQuestions = (params: { courseId?: number | null; type?: strin
 export const downloadQuestionTemplate = () =>
     downloadFile('/questions/template/excel', 'question-import-template.xlsx');
 export const generateQuestions = (courseId: number, limit = 2) =>
-    http.post('/questions/generate', {}, { params: { courseId, limit }, timeout: 300000 });
+    http.post<GenerateResult>('/questions/generate', {}, { params: { courseId, limit }, timeout: 300000 });
 
-export const createQuestion = (data: object) => http.post('/questions', data);
+export const createQuestion = (data: object) => http.post<number>('/questions', data);
 
-export const getQuestion = (id: number) => http.get(`/questions/${id}`);
+export const getQuestion = (id: number) => http.get<Question>(`/questions/${id}`);
 export const getWrongQuestions = (courseId?: number | null) => {
     const query = courseId ? `?courseId=${courseId}` : '';
-    return http.get(`/questions/wrong-book${query}`);
+    return http.get<Question[]>(`/questions/wrong-book${query}`);
 };
 
 export const reviewQuestion = (id: number, status: 'ACCEPTED' | 'REJECTED' | 'PENDING') =>
-    http.put(`/questions/${id}/review?status=${status}`, {});
+    http.put<void>(`/questions/${id}/review?status=${status}`, {});
 
-export const updateQuestion = (id: number, data: object) => http.put(`/questions/${id}`, data);
+export const updateQuestion = (id: number, data: object) => http.put<void>(`/questions/${id}`, data);
 
-export const deleteQuestion = (id: number) => http.delete(`/questions/${id}`);
+export const deleteQuestion = (id: number) => http.delete<void>(`/questions/${id}`);
 
 /** 复习 */
-export const getDueQuestions = (limit = 20) => http.get('/review/due-questions', { limit });
+export const getDueQuestions = (limit = 20) => http.get<DueQueue>('/review/due-questions', { limit });
 
 export const submitQuestionAnswer = (questionId: number, answer: string[], costMs: number) =>
-    http.post(`/review/questions/${questionId}/answer`, { answer, costMs });
+    http.post<AnswerResult>(`/review/questions/${questionId}/answer`, { answer, costMs });
 
 export const rateQuestion = (questionId: number, rating: number, costMs: number) =>
-    http.post(`/review/questions/${questionId}/rate`, { rating, costMs });
+    http.post<AnswerResult>(`/review/questions/${questionId}/rate`, { rating, costMs });
 
 /** 统计 */
-export const getOverview = () => http.get('/review/stats/overview');
-export const getTrend = (days = 30) => http.get('/review/stats/trend', { days });
+export const getOverview = () => http.get<Overview>('/review/stats/overview');
+export const getTrend = (days = 30) => http.get<TrendPoint[]>('/review/stats/trend', { days });
 
 /** 自测组卷 */
 export const createQuiz = (data: { courseId: number; count?: number; title?: string; blueprint?: any }) =>
-    http.post('/quizzes', data);
+    http.post<number>('/quizzes', data);
 
-export const getQuiz = (id: number) => http.get(`/quizzes/${id}`);
+export const getQuiz = (id: number) => http.get<QuizDetail>(`/quizzes/${id}`);
 
 export const submitQuiz = (id: number, answers: object[]) =>
-    http.post(`/quizzes/${id}/submit`, { answers });
+    http.post<QuizResult>(`/quizzes/${id}/submit`, { answers });
 
 /** 知识点（节） */
-export const getKnowledgeByChapter = (chapterId: number) => http.get('/knowledge', { chapterId });
+export const getKnowledgeByChapter = (chapterId: number) => http.get<Knowledge[]>('/knowledge', { chapterId });
 
-export const getKnowledgeByCourse = (courseId: number) => http.get('/knowledge/by-course', { courseId });
+export const getKnowledgeByCourse = (courseId: number) => http.get<Knowledge[]>('/knowledge/by-course', { courseId });
 
 export const createKnowledge = (courseId: number, data: object) =>
-    http.post(`/knowledge/${courseId}`, data);
+    http.post<number>(`/knowledge/${courseId}`, data);
 
-export const updateKnowledge = (id: number, data: object) => http.put(`/knowledge/${id}`, data);
+export const updateKnowledge = (id: number, data: object) => http.put<void>(`/knowledge/${id}`, data);
 
-export const deleteKnowledge = (id: number) => http.delete(`/knowledge/${id}`);
+export const deleteKnowledge = (id: number) => http.delete<void>(`/knowledge/${id}`);
 
 /** 覆盖与调度 */
 export const getCoverage = (courseId: number) => http.get('/insight/coverage', { courseId });
@@ -132,7 +155,7 @@ export const getPredict = (courseId: number, size: number) =>
 
 /** 知识点证据：出处页码与原文 */
 export const getKnowledgeEvidence = (courseId: number) =>
-    http.get('/knowledge/evidence', { courseId });
+    http.get<KnowledgeEvidence[]>('/knowledge/evidence', { courseId });
 
 /** 按知识点生成题目草稿（多知识点、带评分点） */
 export const aiGenerateDrafts = (data: object) => http.post('/questions/generate-drafts', data);
@@ -147,9 +170,9 @@ export const getNotifications = (page = 1, size = 10) =>
 export const markNotificationsRead = () => http.post('/insight/notifications/read-all');
 
 /** 教育 AI */
-export const getAiStatus = () => http.get('/ai/status');
-export const getAiConfig = () => http.get('/ai/admin/config');
-export const saveAiConfig = (data: object) => http.put('/ai/admin/config', data);
+export const getAiStatus = () => http.get<AiStatus>('/ai/status');
+export const getAiConfig = () => http.get<AiConfig>('/ai/admin/config');
+export const saveAiConfig = (data: object) => http.put<AiConfig>('/ai/admin/config', data);
 export const testAiConfig = (data: object) => http.post('/ai/admin/config/test', data);
 
 
@@ -157,21 +180,17 @@ export const aiGradeQuestion = (id: number, answer: string) =>
     http.post(`/review/questions/${id}/ai-grade`, { answer });
 
 /** 管理员 */
-export const getUsers = () => http.get('/admin/users');
+export const getUsers = () => http.get<User[]>('/admin/users');
 
 export const setUserStatus = (id: number, deleted: 0 | 1) =>
-    http.put(`/admin/users/${id}/status?deleted=${deleted}`);
+    http.put<void>(`/admin/users/${id}/status?deleted=${deleted}`);
 
 /** 页面解析：建异步任务，前端用 getPageParseTask 轮询 */
-export const parseMaterial = (id: number) => http.post(`/materials/${id}/parse`);
+export const parseMaterial = (id: number) => http.post<{ taskId: number; status: string }>(`/materials/${id}/parse`);
 
-export const getPageParseTask = (taskId: number) => http.get(`/materials/page-parse/tasks/${taskId}`);
-
-/** 从资料里自动抽取知识点（全自动入库，重复运行不重复） */
-export const extractKnowledge = (courseId: number, chapterId: number, materialId: number) =>
-    http.post('/knowledge/extract', {}, { params: { courseId, chapterId, materialId }, timeout: 300000 });
+export const getPageParseTask = (taskId: number) => http.get<ParseStatus>(`/materials/page-parse/tasks/${taskId}`);
 
 export const extractKnowledgeAsync = (courseId: number, chapterId: number, materialId: number) =>
-    http.post('/knowledge/extract-async', {}, { params: { courseId, chapterId, materialId } });
+    http.post<number>('/knowledge/extract-async', {}, { params: { courseId, chapterId, materialId } });
 
 export const getKnowledgeTask = (id: number) => http.get(`/knowledge/tasks/${id}`);
