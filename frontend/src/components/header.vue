@@ -17,6 +17,13 @@
             >
                 做题
             </router-link>
+            <router-link
+                to="/calendar"
+                class="nav-item link-underline"
+                :class="{ active: route.path === '/calendar' }"
+            >
+                日历
+            </router-link>
         </nav>
 
         <div class="mast-tools">

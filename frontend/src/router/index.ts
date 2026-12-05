@@ -36,6 +36,12 @@ const routes: RouteRecordRaw[] = [
                 component: () => import('../views/practice.vue')
             },
             {
+                path: '/calendar',
+                name: 'calendar',
+                meta: { title: '复习日历' },
+                component: () => import('../views/calendar.vue')
+            },
+            {
                 path: '/tools',
                 name: 'tools',
                 meta: { title: '资料与工具' },

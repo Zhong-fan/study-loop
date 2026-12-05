@@ -129,7 +129,27 @@ export interface Overview {
 export interface TrendPoint {
     statDate: string;
     reviewCount: number;
+    correctCount: number;
     accuracy: number;
+}
+
+export interface DayWrongQuestion {
+    questionId: number;
+    courseId?: number | null;
+    chapterId?: number | null;
+    knowledgeId?: number | null;
+    type: string;
+    stem: string;
+    score: number;
+    answeredAt: string;
+}
+
+export interface DayDetail {
+    statDate: string;
+    reviewCount: number;
+    correctCount: number;
+    wrongCount: number;
+    wrongQuestions: DayWrongQuestion[];
 }
 
 export interface Knowledge {
