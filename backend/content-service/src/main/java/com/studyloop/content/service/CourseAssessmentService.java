@@ -16,7 +16,6 @@ import com.studyloop.content.mapper.CourseAssessmentMapper;
 import com.studyloop.content.mapper.CourseMapper;
 import com.studyloop.content.mapper.MaterialPageMapper;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -83,7 +82,6 @@ public class CourseAssessmentService {
         return result;
     }
 
-    @Transactional
     public Map<String, Object> extract(Long courseId, Long materialId) {
         checkCourse(courseId);
         Long userId = UserContext.requireContentOwnerId();
