@@ -139,3 +139,107 @@ jobs:
 
       - name: Validate compose file
         run: docker compose -f backend/deploy/docker-compose.yml config --quiet
+
+  # ---------------------------------------------------------------- 集成 / 权限矩阵
+  integration:
+    name: integration · permission-matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: |
+            backend/pom.xml
+            backend/*/pom.xml
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Start middleware
+        run: |
+          docker compose -f backend/deploy/docker-compose.yml up -d mysql nacos redis
+          for i in $(seq 1 60); do
+            docker exec study-loop-mysql mysqladmin ping -uroot -proot123456 --silent >/dev/null 2>&1 && break
+            sleep 2
+          done
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:8848/nacos/ >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec study-loop-mysql mysqladmin ping -uroot -proot123456 --silent
+          curl -fsS http://127.0.0.1:8848/nacos/ >/dev/null
+          # ping 只说明 mysqld 已启动，init 脚本可能还在跑；等核心表出现
+          for i in $(seq 1 60); do
+            docker exec study-loop-mysql mysql -uroot -proot123456 -N -e \
+              "SELECT COUNT(*) FROM study_auth.sys_user" >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec study-loop-mysql mysql -uroot -proot123456 -N -e \
+            "SELECT COUNT(*) FROM study_auth.sys_user" >/dev/null
+
+      - name: Build backend
+        run: mvn -B -ntp -f backend/pom.xml package -DskipTests
+
+      - name: Start services
+        run: |
+          export JWT_SECRET="ci-jwt-secret-0123456789abcdef0123456789abcdef"
+          export INTERNAL_TOKEN="ci-internal-token-0123456789abcdef"
+          export AI_CONFIG_SECRET="ci-ai-config-secret-0123456789abcdef"
+          export APP_ENV=ci
+          export AI_ENABLED=false
+          export MYSQL_PORT=3307
+          export ADMIN_PASSWORD=CiAdmin12345
+          nohup java -jar backend/user-service/target/user-service-1.0.0.jar > /tmp/user.log 2>&1 &
+          nohup java -jar backend/content-service/target/content-service-1.0.0.jar > /tmp/content.log 2>&1 &
+          nohup java -jar backend/practice-service/target/practice-service-1.0.0.jar > /tmp/practice.log 2>&1 &
+          nohup java -jar backend/insight-service/target/insight-service-1.0.0.jar > /tmp/insight.log 2>&1 &
+          nohup java -jar backend/ai-service/target/ai-service-1.0.0.jar > /tmp/ai.log 2>&1 &
+          sleep 8
+          nohup java -jar backend/study-loop-gateway/target/study-loop-gateway-1.0.0.jar > /tmp/gateway.log 2>&1 &
+          for i in $(seq 1 90); do
+            ready=1
+            for port in 10080 10081 10082 10083 10085 10086; do
+              timeout 1 bash -c "</dev/tcp/127.0.0.1/$port" 2>/dev/null || ready=0
+            done
+            [ "$ready" = "1" ] && break
+            sleep 2
+          done
+          for port in 10080 10081 10082 10083 10085 10086; do
+            timeout 1 bash -c "</dev/tcp/127.0.0.1/$port" || { echo "port $port not ready"; tail -n 80 /tmp/*.log; exit 1; }
+          done
+
+      - name: Permission matrix
+        env:
+          ADMIN_PASSWORD: CiAdmin12345
+        run: node scripts/permission-matrix.mjs
+
+      - name: Frontend E2E
+        working-directory: frontend
+        env:
+          E2E_ADMIN_PASSWORD: CiAdmin12345
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npm run build
+          nohup npm run serve -- --host 127.0.0.1 --port 5173 > /tmp/vite.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:5173/ >/dev/null 2>&1 && break
+            sleep 2
+          done
+          E2E_USE_BUNDLED=1 E2E_BASE=http://127.0.0.1:5173 node e2e/smoke.mjs
+
+      - name: Dump logs on failure
+        if: failure()
+        run: |
+          echo "===== user-service ====="; tail -n 400 /tmp/user.log || true
+          echo "===== gateway ====="; tail -n 200 /tmp/gateway.log || true
+          echo "===== others ====="; tail -n 80 /tmp/content.log /tmp/practice.log /tmp/insight.log /tmp/ai.log /tmp/vite.log || true

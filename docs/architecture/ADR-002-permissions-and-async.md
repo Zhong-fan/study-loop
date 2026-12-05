@@ -168,6 +168,7 @@ PENDING -> RUNNING -> SUCCESS
 | practice→content 的 knowledge/exam Feign 已改 record 合同；content 的 weighted 也返回 `ExamFrequency` | ✅ |
 | 前端 `http` 泛型化，账号/课程/资料/题目/复习/自测/AI 配置有返回类型 | ✅ |
 | 通知返回 `NotificationVO`；contract 字段快照测试 | ✅ |
+| CI integration：起中间件/服务，跑权限矩阵 + E2E | ✅ |
 | 手动 AI 页面解析改为 `PAGE_AI_PARSE` 任务，前端轮询 | ✅ |
 | 内容模式组卷/交卷/复习只读 | ⏳ 未实现；当前仍用管理员自己的数据 |
 | 目标 owner 存在性/禁用校验 | ✅ 网关调 user-service `/api/internal/users/{id}/active` |
