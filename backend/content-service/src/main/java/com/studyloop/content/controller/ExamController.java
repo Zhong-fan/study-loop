@@ -4,6 +4,7 @@ import com.studyloop.common.context.UserContext;
 import com.studyloop.common.result.Result;
 import com.studyloop.content.dto.ExamCreateRequest;
 import com.studyloop.content.service.ExamService;
+import com.studyloop.contract.ExamFrequency;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -62,7 +63,7 @@ public class ExamController {
 
     @Operation(summary = "真题频次（给预测模型用）")
     @GetMapping("/weighted")
-    public Result<List<Map<String, Object>>> weighted(@RequestParam Long courseId) {
+    public Result<List<ExamFrequency>> weighted(@RequestParam Long courseId) {
         return Result.ok(examService.weighted(UserContext.requireContentOwnerId(), courseId));
     }
 }

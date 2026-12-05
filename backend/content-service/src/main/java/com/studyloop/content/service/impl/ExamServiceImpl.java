@@ -23,6 +23,7 @@ import com.studyloop.content.mapper.RealExamItemMapper;
 import com.studyloop.content.mapper.RealExamMapper;
 import com.studyloop.content.service.ExamService;
 import com.studyloop.content.support.ExamStemNormalizer;
+import com.studyloop.contract.ExamFrequency;
 import com.studyloop.content.support.KnowledgeNameNormalizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -336,7 +337,7 @@ public class ExamServiceImpl implements ExamService {
     }
 
     @Override
-    public List<Map<String, Object>> weighted(Long userId, Long courseId) {
+    public List<ExamFrequency> weighted(Long userId, Long courseId) {
         List<RealExam> exams = examMapper.selectList(new QueryWrapper<RealExam>()
                 .eq("course_id", courseId)
                 .eq("created_by", userId)
@@ -358,14 +359,11 @@ public class ExamServiceImpl implements ExamService {
                     item.getScore() == null ? BigDecimal.ZERO : item.getScore(), BigDecimal::add);
         }
 
-        List<Map<String, Object>> result = new ArrayList<>();
-        count.forEach((knowledgeId, c) -> {
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("knowledgeId", knowledgeId);
-            row.put("examCount", c[0]);
-            row.put("examScore", score.getOrDefault(knowledgeId, BigDecimal.ZERO));
-            result.add(row);
-        });
+        List<ExamFrequency> result = new ArrayList<>();
+        count.forEach((knowledgeId, c) -> result.add(new ExamFrequency(
+                knowledgeId,
+                c[0],
+                score.getOrDefault(knowledgeId, BigDecimal.ZERO))));
         return result;
     }
 

@@ -1,6 +1,7 @@
 package com.studyloop.content.service;
 
 import com.studyloop.content.dto.ExamCreateRequest;
+import com.studyloop.contract.ExamFrequency;
 
 import java.util.List;
 import java.util.Map;
@@ -20,5 +21,5 @@ public interface ExamService {
     Map<String, Object> distribution(Long userId, Long examId);
 
     /** 给预测模型用的真题频次 */
-    List<Map<String, Object>> weighted(Long userId, Long courseId);
+    List<ExamFrequency> weighted(Long userId, Long courseId);
 }
