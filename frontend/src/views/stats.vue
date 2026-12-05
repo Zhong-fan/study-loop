@@ -258,14 +258,14 @@ const trendOption = computed(() => ({
 }));
 
 const weakOption = computed(() => {
-    const rows = [...weakKnowledge.value].slice(0, 8).reverse();
+    const rows = [...weakRows.value].slice(0, 8).reverse();
     return {
         tooltip: {
             trigger: 'axis',
             axisPointer: { type: 'shadow' },
             formatter: (params: any[]) => {
                 const p = params[0];
-                return `知识点 #${p.name}<br/>正确率 ${Math.round(p.value * 100)}%`;
+                return `${p.name}<br/>正确率 ${Math.round(p.value * 100)}%`;
             }
         },
         grid: { left: 8, right: 40, top: 8, bottom: 8, containLabel: true },
@@ -282,7 +282,7 @@ const weakOption = computed(() => {
         },
         yAxis: {
             type: 'category',
-            data: rows.map((r) => `#${r.knowledgeId}`),
+            data: rows.map((r) => r.name),
             axisLine: { show: false },
             axisTick: { show: false },
             axisLabel: { color: '#374151', fontSize: 12 }
