@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 
 import java.util.Map;
 
-@FeignClient(name = "ai-service", contextId = "aiAssessmentClient", path = "/api/ai")
+@FeignClient(name = "ai-service", contextId = "aiAssessmentClient", path = "/api/internal/ai")
 public interface AiAssessmentClient {
 
     @PostMapping("/extract-assessment")

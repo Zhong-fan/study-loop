@@ -1,9 +1,15 @@
 package com.studyloop.practice.controller;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.studyloop.common.context.UserContext;
+import com.studyloop.common.exception.BizException;
+import com.studyloop.common.result.ErrorCode;
 import com.studyloop.common.result.PageResult;
 import com.studyloop.common.result.Result;
 import com.studyloop.common.web.PageGuard;
+import com.studyloop.contract.KnowledgeSummary;
+import com.studyloop.practice.client.AiDraftClient;
+import com.studyloop.practice.client.ContentKnowledgeClient;
 import com.studyloop.practice.dto.QuestionCreateRequest;
 import com.studyloop.practice.dto.QuestionDraftRequest;
 import com.studyloop.practice.dto.QuestionUpdateRequest;
@@ -31,6 +37,11 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 题目接口。
@@ -44,13 +55,18 @@ public class QuestionController {
     private final QuestionDraftService draftService;
     private final QuestionExcelService excelService;
     private final QuestionGenerateService generateService;
+    private final ContentKnowledgeClient knowledgeClient;
+    private final AiDraftClient aiDraftClient;
 
     public QuestionController(QuestionService questionService, QuestionDraftService draftService,
-                              QuestionExcelService excelService, QuestionGenerateService generateService) {
+                              QuestionExcelService excelService, QuestionGenerateService generateService,
+                              ContentKnowledgeClient knowledgeClient, AiDraftClient aiDraftClient) {
         this.questionService = questionService;
         this.draftService = draftService;
         this.excelService = excelService;
         this.generateService = generateService;
+        this.knowledgeClient = knowledgeClient;
+        this.aiDraftClient = aiDraftClient;
     }
 
     @Operation(summary = "按知识点批量生成题目（核心 3 题，普通 2 题，单次最多 3 个知识点）")
@@ -58,6 +74,42 @@ public class QuestionController {
     public Result<java.util.Map<String, Object>> generate(@RequestParam Long courseId,
                                                           @RequestParam(defaultValue = "2") int limit) {
         return Result.ok(generateService.generate(UserContext.requireContentOwnerId(), courseId, limit));
+    }
+
+    @Operation(summary = "AI 生成题目草稿（practice 代理，先校验课程/知识点归属）")
+    @PostMapping("/generate-drafts")
+    public Result<List<JsonNode>> generateDrafts(@RequestBody Map<String, Object> body) {
+        Long userId = UserContext.requireContentOwnerId();
+        Object rawCourseId = body.get("courseId");
+        if (!(rawCourseId instanceof Number number)) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "缺少 courseId");
+        }
+        Long courseId = number.longValue();
+        List<KnowledgeSummary> owned = knowledgeClient.byCourse(userId, courseId).getData();
+        if (owned == null || owned.isEmpty()) {
+            throw new BizException(ErrorCode.NOT_FOUND, "课程不存在或没有知识点");
+        }
+        Set<Long> ownedIds = new HashSet<>();
+        for (KnowledgeSummary item : owned) {
+            ownedIds.add(item.id());
+        }
+
+        Object rawKnowledge = body.get("knowledge");
+        if (!(rawKnowledge instanceof List<?> list) || list.isEmpty()) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "至少选择一个知识点");
+        }
+        for (Object item : list) {
+            if (!(item instanceof Map<?, ?> map) || !(map.get("id") instanceof Number id)) {
+                throw new BizException(ErrorCode.PARAM_ERROR, "知识点参数不正确");
+            }
+            if (!ownedIds.contains(id.longValue())) {
+                throw new BizException(ErrorCode.NOT_FOUND, "知识点不属于该课程");
+            }
+        }
+
+        Map<String, Object> aiBody = new LinkedHashMap<>(body);
+        aiBody.remove("courseId");
+        return Result.ok(aiDraftClient.generateDrafts(userId, aiBody).getData());
     }
 
     @Operation(summary = "把 AI 草稿存入题库（含知识点关联与评分点）")

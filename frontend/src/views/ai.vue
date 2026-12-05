@@ -186,6 +186,7 @@ const generate = async () => {
     }
 
     const payload = {
+        courseId: form.courseId,
         type: form.type,
         count: form.count,
         materialId: evidences.value.find((e) => form.knowledgeIds.includes(e.knowledgeId))?.materialId ?? null,
