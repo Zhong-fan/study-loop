@@ -4,6 +4,7 @@ import com.studyloop.common.context.UserContext;
 import com.studyloop.common.result.Result;
 import com.studyloop.content.service.MaterialPageService;
 import com.studyloop.content.service.MaterialParseService;
+import com.studyloop.content.service.PageAiParseTaskService;
 import com.studyloop.content.service.MaterialService;
 import com.studyloop.content.storage.LocalFileStorage;
 import com.studyloop.content.vo.DownloadFile;
@@ -44,13 +45,13 @@ public class MaterialController {
 
     private final MaterialService materialService;
     private final MaterialPageService pageService;
-    private final MaterialParseService parseService;
+    private final PageAiParseTaskService pageParseTaskService;
 
     public MaterialController(MaterialService materialService, MaterialPageService pageService,
-                              MaterialParseService parseService) {
+                              PageAiParseTaskService pageParseTaskService) {
         this.materialService = materialService;
         this.pageService = pageService;
-        this.parseService = parseService;
+        this.pageParseTaskService = pageParseTaskService;
     }
 
     @Operation(summary = "上传资料")
@@ -149,10 +150,21 @@ public class MaterialController {
         return Result.ok(materialService.parseStatus(id));
     }
 
-    @Operation(summary = "页面解析：逐页交给大模型，产出结构化内容与强调信号")
+    @Operation(summary = "页面解析：创建异步任务，前端轮询 /materials/page-parse/tasks/{taskId}")
     @PostMapping("/{id}/parse")
     public Result<Map<String, Object>> parse(@PathVariable Long id) {
         Long userId = com.studyloop.common.context.UserContext.requireContentOwnerId();
-        return Result.ok(parseService.parseMaterial(userId, id));
+        Long taskId = pageParseTaskService.start(userId, id);
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("taskId", taskId);
+        result.put("status", "PENDING");
+        return Result.ok(result);
+    }
+
+    @Operation(summary = "查询页面解析任务")
+    @GetMapping("/page-parse/tasks/{taskId}")
+    public Result<Map<String, Object>> pageParseTask(@PathVariable Long taskId) {
+        return Result.ok(pageParseTaskService.get(
+                com.studyloop.common.context.UserContext.requireContentOwnerId(), taskId));
     }
 }
