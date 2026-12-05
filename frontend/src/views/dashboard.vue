@@ -73,6 +73,8 @@
             <BaseChart v-if="trend.length" :option="trendOption" height="240px" />
             <p v-else class="py-10 text-center text-sm text-ink-muted">还没有复习记录。</p>
         </section>
+
+        <StudyCalendar :course-id="courseId" class="mt-4" />
     </div>
 </template>
 
@@ -82,6 +84,7 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { getCourses, getDueQuestions, getOverview, getTrend } from '@/api';
 import BaseChart from '@/components/base-chart.vue';
+import StudyCalendar from '@/components/study-calendar.vue';
 
 const router = useRouter();
 const route = useRoute();
