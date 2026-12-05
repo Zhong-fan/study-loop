@@ -258,13 +258,22 @@ onMounted(() => {
 });
 onBeforeUnmount(() => window.removeEventListener('resize', measureNav));
 
-const NAV_ITEMS: { to: string; label: string; icon: Component }[] = [
+const ALL_NAV_ITEMS: { to: string; label: string; icon: Component }[] = [
     { to: '/dashboard', label: '概览', icon: LayoutDashboardIcon },
     { to: '/practice', label: '做题', icon: ZapIcon },
     { to: '/questions', label: '题库', icon: ArchiveIcon },
     { to: '/wrong-book', label: '错题', icon: TriangleAlertIcon },
     { to: '/stats', label: '统计', icon: BarChart3Icon }
 ];
+
+// 内容模式只管理内容；练习/错题/统计仍属于管理员自己的数据
+const NAV_ITEMS = computed(() => {
+    if (!contentOwnerName.value) {
+        return ALL_NAV_ITEMS;
+    }
+    const blocked = new Set(['/practice', '/wrong-book', '/stats']);
+    return ALL_NAV_ITEMS.filter((item) => !blocked.has(item.to));
+});
 
 function isActive(to: string) {
     return route.path === to || route.path.startsWith(to + '/');

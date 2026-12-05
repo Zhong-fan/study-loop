@@ -80,6 +80,10 @@ public class AuthFilter implements GlobalFilter, Ordered {
 
         // 先读原始头，再构建去掉伪造头的请求；withClientIp 会清空原请求的该头
         String contentOwner = exchange.getRequest().getHeaders().getFirst("X-Content-Owner-Id");
+        if ("ADMIN".equalsIgnoreCase(claims.role()) && isValidOwner(contentOwner)
+                && isContentModeBlocked(path)) {
+            return contentModeForbidden(exchange);
+        }
         ServerHttpRequest newRequest = withIdentity(exchange, claims, contentOwner);
 
         // 版本号由 user-service 在禁用/改角色时递增；Redis 查不到时降级放行（兼容旧 token）
@@ -144,6 +148,26 @@ public class AuthFilter implements GlobalFilter, Ordered {
     private boolean requiresAdmin(String path) {
         // 仅全局配置和用户管理；普通课程/资料/题目是用户自己的数据，按 user_id 隔离
         return path.startsWith("/api/ai/admin/") || path.startsWith("/api/admin/");
+    }
+
+    /** 内容模式只面向课程/资料/知识点/题目/真题，练习与统计仍走管理员自己的数据 */
+    private boolean isContentModeBlocked(String path) {
+        return path.startsWith("/api/review/")
+                || path.equals("/api/review")
+                || path.startsWith("/api/quizzes/")
+                || path.equals("/api/quizzes")
+                || path.startsWith("/api/insight/")
+                || path.equals("/api/insight");
+    }
+
+    private Mono<Void> contentModeForbidden(ServerWebExchange exchange) {
+        ServerHttpResponse response = exchange.getResponse();
+        response.setStatusCode(HttpStatus.FORBIDDEN);
+        response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        String body = "{\"code\":2003,\"message\":\"内容模式下不能使用练习/统计，请先退出内容模式\",\"data\":null}";
+        DataBuffer buffer = response.bufferFactory()
+                .wrap(body.getBytes(StandardCharsets.UTF_8));
+        return response.writeWith(Mono.just(buffer));
     }
 
     private Mono<Void> forbidden(ServerWebExchange exchange) {
