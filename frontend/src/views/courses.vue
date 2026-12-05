@@ -285,6 +285,7 @@ import {
     getMaterialPages,
     getMaterials,
     getMaterialParseStatus,
+    getPageParseTask,
     extractKnowledge,
     extractKnowledgeAsync,
     getKnowledgeTask,
@@ -639,13 +640,33 @@ const runAssessment = async () => {
 
 /** 页面解析：把这份资料的文字页逐页交给大模型，产出结构化内容 */
 const parsingId = ref<number | null>(null);
+let parseAiToken = 0;
 const parseOne = async (row: any) => {
+    const token = ++parseAiToken;
     parsingId.value = row.id;
     try {
-        const result = await parseMaterial(row.id);
-        ElMessage.success(`解析完成：成功 ${result.parsed} 页，待复核 ${result.needsReview} 页`);
+        const task = await parseMaterial(row.id);
+        ElMessage.info('已开始页面解析，长课件可以继续做别的事');
+        for (let i = 0; i < 150; i++) {
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+            if (token !== parseAiToken) return;
+            const status = await getPageParseTask(task.taskId);
+            if (status.status === 'SUCCESS') {
+                const result = status.result || {};
+                ElMessage.success(`解析完成：成功 ${result.parsed ?? 0} 页，待复核 ${result.needsReview ?? 0} 页`);
+                return;
+            }
+            if (status.status === 'FAILED') {
+                throw new Error(status.error || '页面解析失败');
+            }
+        }
+        throw new Error('解析超时，请稍后在资料文字里确认结果');
+    } catch (error: any) {
+        ElMessage.error(error?.message || '页面解析失败');
     } finally {
-        parsingId.value = null;
+        if (token === parseAiToken) {
+            parsingId.value = null;
+        }
     }
 };
 

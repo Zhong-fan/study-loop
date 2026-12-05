@@ -8,10 +8,8 @@ import com.studyloop.common.result.ErrorCode;
 import com.studyloop.content.client.AiParseClient;
 import com.studyloop.content.entity.Material;
 import com.studyloop.content.entity.MaterialPage;
-import com.studyloop.content.entity.Task;
 import com.studyloop.content.mapper.MaterialMapper;
 import com.studyloop.content.mapper.MaterialPageMapper;
-import com.studyloop.content.mapper.TaskMapper;
 import com.studyloop.content.service.MaterialParseService;
 import com.studyloop.content.storage.FileStorage;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -56,17 +54,15 @@ public class MaterialParseServiceImpl implements MaterialParseService {
 
     private final MaterialPageMapper pageMapper;
     private final MaterialMapper materialMapper;
-    private final TaskMapper taskMapper;
     private final AiParseClient aiParseClient;
     private final FileStorage fileStorage;
     private final ObjectMapper objectMapper;
 
     public MaterialParseServiceImpl(MaterialPageMapper pageMapper, MaterialMapper materialMapper,
-                                    TaskMapper taskMapper, AiParseClient aiParseClient,
+                                    AiParseClient aiParseClient,
                                     FileStorage fileStorage, ObjectMapper objectMapper) {
         this.pageMapper = pageMapper;
         this.materialMapper = materialMapper;
-        this.taskMapper = taskMapper;
         this.aiParseClient = aiParseClient;
         this.fileStorage = fileStorage;
         this.objectMapper = objectMapper;
@@ -97,7 +93,6 @@ public class MaterialParseServiceImpl implements MaterialParseService {
             return parseScanned(userId, materialId);
         }
 
-        Task task = startTask(userId, materialId);
         int parsed = 0;
         int review = 0;
         List<String> failures = new ArrayList<>();
@@ -131,7 +126,6 @@ public class MaterialParseServiceImpl implements MaterialParseService {
             }
         }
 
-        finishTask(task, failures);
         return summary(pages.size(), parsed, review, failures);
     }
 
@@ -211,7 +205,6 @@ public class MaterialParseServiceImpl implements MaterialParseService {
 
     /** 单张图片资料：直接读文件，一页解析 */
     private Map<String, Object> parseSingleImage(Long userId, Material material) {
-        Task task = startTask(userId, material.getId());
         try (InputStream in = fileStorage.open(material.getFileKey())) {
             BufferedImage image = ImageIO.read(in);
             if (image == null) {
@@ -231,10 +224,8 @@ public class MaterialParseServiceImpl implements MaterialParseService {
             MaterialPage page = findOrCreatePage(userId, material.getId(), 1);
             page.setDocType("IMAGE");
             applyResult(page, node);
-            finishTask(task, List.of());
             return summary(1, 1, 0, List.of());
         } catch (Exception e) {
-            finishTask(task, List.of(e.getMessage() == null ? "图片解析失败" : e.getMessage()));
             throw new BizException(ErrorCode.SYSTEM_ERROR, "图片解析失败：" + e.getMessage());
         }
     }
@@ -259,7 +250,6 @@ public class MaterialParseServiceImpl implements MaterialParseService {
             return parseSingleImage(userId, material);
         }
 
-        Task task = startTask(userId, materialId);
         int parsed = 0;
         int review = 0;
         int total = 0;
@@ -299,11 +289,9 @@ public class MaterialParseServiceImpl implements MaterialParseService {
                 }
             }
         } catch (Exception e) {
-            finishTask(task, List.of(e.getMessage() == null ? "文件打不开" : e.getMessage()));
             throw new BizException(ErrorCode.SYSTEM_ERROR, "读取 PDF 失败：" + e.getMessage());
         }
 
-        finishTask(task, failures);
         return summary(total, parsed, review, failures);
     }
 
@@ -367,26 +355,6 @@ public class MaterialParseServiceImpl implements MaterialParseService {
             page.setParseWarnings("[]");
         }
         pageMapper.updateById(page);
-    }
-
-    private Task startTask(Long userId, Long materialId) {
-        Task task = new Task();
-        task.setUserId(userId);
-        task.setMaterialId(materialId);
-        task.setType("PARSE_AI");
-        task.setStatus("RUNNING");
-        task.setRetryCount(0);
-        task.setCreatedAt(LocalDateTime.now());
-        task.setUpdatedAt(LocalDateTime.now());
-        taskMapper.insert(task);
-        return task;
-    }
-
-    private void finishTask(Task task, List<String> failures) {
-        task.setStatus(failures.isEmpty() ? STATUS_SUCCESS : "FAILED");
-        task.setErrorMsg(failures.isEmpty() ? null : truncate(String.join("; ", failures), 250));
-        task.setUpdatedAt(LocalDateTime.now());
-        taskMapper.updateById(task);
     }
 
     private Map<String, Object> summary(int total, int parsed, int review, List<String> failures) {
