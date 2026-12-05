@@ -252,7 +252,7 @@ public class QuizServiceImpl implements QuizService {
         vo.setCoveredKnowledgeCount(knowledgeIds.size());
 
         try {
-            List<Map<String, Object>> all = contentKnowledgeClient
+            var all = contentKnowledgeClient
                     .byCourse(UserContext.requireUserId(), quiz.getCourseId()).getData();
             int totalKnowledge = all == null ? 0 : all.size();
             vo.setKnowledgeCount(totalKnowledge);

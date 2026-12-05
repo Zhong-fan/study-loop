@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studyloop.common.exception.BizException;
 import com.studyloop.common.result.ErrorCode;
+import com.studyloop.contract.KnowledgeEvidence;
+import com.studyloop.contract.KnowledgeSummary;
 import com.studyloop.practice.client.AiDraftClient;
 import com.studyloop.practice.client.ContentKnowledgeClient;
 import com.studyloop.practice.dto.QuestionDraftRequest;
@@ -39,21 +41,21 @@ public class QuestionGenerateService {
 
     public Map<String, Object> generate(Long userId, Long courseId, int limit) {
         int batch = Math.max(1, Math.min(limit, 3));
-        List<Map<String, Object>> knowledge = knowledgeClient.byCourse(userId, courseId).getData();
-        List<Map<String, Object>> evidence = knowledgeClient.evidence(userId, courseId).getData();
+        List<KnowledgeSummary> knowledge = knowledgeClient.byCourse(userId, courseId).getData();
+        List<KnowledgeEvidence> evidence = knowledgeClient.evidence(userId, courseId).getData();
         if (knowledge == null || knowledge.isEmpty()) {
             throw new BizException(ErrorCode.NOT_FOUND, "这门课还没有知识点，先抽取知识点");
         }
 
-        Map<Long, List<Map<String, Object>>> evidenceByKnowledge = (evidence == null ? List.<Map<String, Object>>of() : evidence)
+        Map<Long, List<KnowledgeEvidence>> evidenceByKnowledge = (evidence == null ? List.<KnowledgeEvidence>of() : evidence)
                 .stream()
-                .filter(e -> e.get("knowledgeId") != null)
-                .collect(Collectors.groupingBy(e -> ((Number) e.get("knowledgeId")).longValue()));
+                .filter(e -> e.knowledgeId() != null)
+                .collect(Collectors.groupingBy(KnowledgeEvidence::knowledgeId));
 
-        List<Map<String, Object>> picked = new ArrayList<>(knowledge);
+        List<KnowledgeSummary> picked = new ArrayList<>(knowledge);
         picked.sort(Comparator
-                .comparingInt((Map<String, Object> k) -> -importance(k))
-                .thenComparingLong(k -> ((Number) k.get("id")).longValue()));
+                .comparingInt((KnowledgeSummary k) -> -importance(k))
+                .thenComparingLong(KnowledgeSummary::id));
 
         int saved = 0;
         int failed = 0;
@@ -61,18 +63,18 @@ public class QuestionGenerateService {
         List<String> errors = new ArrayList<>();
         Map<String, Integer> types = new LinkedHashMap<>();
 
-        for (Map<String, Object> k : picked) {
+        for (KnowledgeSummary k : picked) {
             if (usedKnowledge >= batch) {
                 break;
             }
-            Long knowledgeId = ((Number) k.get("id")).longValue();
-            List<Map<String, Object>> ev = evidenceByKnowledge.getOrDefault(knowledgeId, List.of());
+            Long knowledgeId = k.id();
+            List<KnowledgeEvidence> ev = evidenceByKnowledge.getOrDefault(knowledgeId, List.of());
             if (ev.isEmpty()) {
                 continue;
             }
             int typeIndex = usedKnowledge;
             usedKnowledge++;
-            String questionType = chooseType(k, typeIndex);
+            String questionType = chooseType(k.type(), typeIndex);
             int count = "SUBJECTIVE".equals(questionType) || "CODE".equals(questionType)
                     ? 1
                     : (importance(k) >= 4 ? 3 : 2);
@@ -81,15 +83,15 @@ public class QuestionGenerateService {
             payload.put("type", questionType);
             payload.put("count", count);
             payload.put("bloomTarget", importance(k) >= 4 ? "UNDERSTAND,APPLY" : "REMEMBER,UNDERSTAND");
-            payload.put("materialId", k.get("materialId"));
-            payload.put("knowledge", List.of(Map.of("id", knowledgeId, "name", k.get("name"))));
+            payload.put("materialId", k.materialId());
+            payload.put("knowledge", List.of(Map.of("id", knowledgeId, "name", k.name())));
             List<Map<String, Object>> evPayload = new ArrayList<>();
-            for (Map<String, Object> e : ev.stream().limit(3).toList()) {
+            for (KnowledgeEvidence e : ev.stream().limit(3).toList()) {
                 Map<String, Object> item = new LinkedHashMap<>();
                 item.put("knowledgeId", knowledgeId);
-                item.put("page", e.get("pageNo"));
-                item.put("quote", e.get("quote"));
-                item.put("signal", e.get("signalType") == null ? "OUTLINE" : e.get("signalType"));
+                item.put("page", e.pageNo());
+                item.put("quote", e.quote());
+                item.put("signal", e.signalType() == null ? "OUTLINE" : e.signalType());
                 evPayload.add(item);
             }
             payload.put("evidence", evPayload);
@@ -99,7 +101,7 @@ public class QuestionGenerateService {
                 drafts = aiDraftClient.generateDrafts(userId, payload).getData();
             } catch (Exception e) {
                 failed++;
-                errors.add(k.get("name") + "：AI 调用失败");
+                errors.add(k.name() + "：AI 调用失败");
                 continue;
             }
             if ((drafts == null || drafts.isEmpty()) && !"SINGLE".equals(questionType)) {
@@ -117,7 +119,7 @@ public class QuestionGenerateService {
             }
             if (drafts == null || drafts.isEmpty()) {
                 failed++;
-                errors.add(k.get("name") + "：没有合格题目");
+                errors.add(k.name() + "：没有合格题目");
                 continue;
             }
 
@@ -125,14 +127,12 @@ public class QuestionGenerateService {
                     drafts, new TypeReference<List<QuestionDraftRequest>>() { });
             for (QuestionDraftRequest request : requests) {
                 try {
-                    int added = draftService.save(userId, courseId,
-                            k.get("chapterId") == null ? null : ((Number) k.get("chapterId")).longValue(),
-                            List.of(request)).size();
+                    int added = draftService.save(userId, courseId, k.chapterId(), List.of(request)).size();
                     saved += added;
                     types.merge(request.getType() == null ? "SINGLE" : request.getType(), added, Integer::sum);
                 } catch (Exception e) {
                     failed++;
-                    errors.add(k.get("name") + "：" + shortMessage(e.getMessage()));
+                    errors.add(k.name() + "：" + shortMessage(e.getMessage()));
                 }
             }
         }
@@ -147,8 +147,10 @@ public class QuestionGenerateService {
     }
 
     /** 按知识点类型轮换题型，保证一次批量不是清一色单选 */
-    private String chooseType(Map<String, Object> k, int index) {
-        String kind = String.valueOf(k.getOrDefault("type", "CONCEPT"));
+    private String chooseType(String kind, int index) {
+        if (kind == null || kind.isBlank()) {
+            kind = "CONCEPT";
+        }
         if ("SKILL".equalsIgnoreCase(kind)) {
             return index % 2 == 0 ? "BLANK" : "CODE";
         }
@@ -163,9 +165,8 @@ public class QuestionGenerateService {
         };
     }
 
-    private int importance(Map<String, Object> k) {
-        Object value = k.get("importance");
-        return value instanceof Number n ? n.intValue() : 3;
+    private int importance(KnowledgeSummary k) {
+        return k.importance() == null ? 3 : k.importance();
     }
 
     private String shortMessage(String message) {

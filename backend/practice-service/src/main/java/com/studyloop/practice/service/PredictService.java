@@ -1,6 +1,7 @@
 package com.studyloop.practice.service;
 
 import com.studyloop.common.result.Result;
+import com.studyloop.contract.ExamFrequency;
 import com.studyloop.practice.client.ContentExamClient;
 import com.studyloop.practice.client.ContentWeightClient;
 import com.studyloop.practice.entity.Question;
@@ -63,14 +64,13 @@ public class PredictService {
         }
 
         // 真题里出现过的知识点，优先级再抬一点：最多 +30%
-        Map<Long, Map<String, Object>> examById = new HashMap<>();
+        Map<Long, ExamFrequency> examById = new HashMap<>();
         try {
-            Result<List<Map<String, Object>>> examResponse = examClient.weighted(userId, courseId);
+            Result<List<ExamFrequency>> examResponse = examClient.weighted(userId, courseId);
             if (examResponse != null && examResponse.getData() != null) {
-                for (Map<String, Object> row : examResponse.getData()) {
-                    Object id = row.get("knowledgeId");
-                    if (id != null) {
-                        examById.put(Long.valueOf(String.valueOf(id)), row);
+                for (ExamFrequency row : examResponse.getData()) {
+                    if (row.knowledgeId() != null) {
+                        examById.put(row.knowledgeId(), row);
                     }
                 }
             }
@@ -83,8 +83,8 @@ public class PredictService {
             if (id == null) {
                 continue;
             }
-            Map<String, Object> exam = examById.get(Long.valueOf(String.valueOf(id)));
-            int examCount = exam == null ? 0 : Integer.parseInt(String.valueOf(exam.getOrDefault("examCount", 0)));
+            ExamFrequency exam = examById.get(Long.valueOf(String.valueOf(id)));
+            int examCount = exam == null || exam.examCount() == null ? 0 : exam.examCount();
             item.put("examCount", examCount);
             if (examCount > 0) {
                 double base = Double.parseDouble(String.valueOf(item.getOrDefault("weight", 0)));
