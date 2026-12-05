@@ -197,7 +197,7 @@ jobs:
           export APP_ENV=ci
           export AI_ENABLED=false
           export MYSQL_PORT=3307
-          export ADMIN_PASSWORD=123456
+          export ADMIN_PASSWORD=CiAdmin12345
           nohup java -jar backend/user-service/target/user-service-1.0.0.jar > /tmp/user.log 2>&1 &
           nohup java -jar backend/content-service/target/content-service-1.0.0.jar > /tmp/content.log 2>&1 &
           nohup java -jar backend/practice-service/target/practice-service-1.0.0.jar > /tmp/practice.log 2>&1 &
@@ -218,10 +218,14 @@ jobs:
           done
 
       - name: Permission matrix
+        env:
+          ADMIN_PASSWORD: CiAdmin12345
         run: node scripts/permission-matrix.mjs
 
       - name: Frontend E2E
         working-directory: frontend
+        env:
+          E2E_ADMIN_PASSWORD: CiAdmin12345
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium

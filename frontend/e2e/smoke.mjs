@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const BASE = process.env.E2E_BASE || 'http://127.0.0.1:5173';
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || '123456';
 const OUT = path.resolve('..', 'runtime', '_payload', 'e2e');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -89,7 +90,7 @@ async function main() {
         await expectVisible(page.getByText('请输入用户名和密码'));
 
         await page.locator('#username').fill('e2e_user');
-        await page.locator('#password').fill('123456');
+        await page.locator('#password').fill(ADMIN_PASSWORD);
         await page.locator('#confirm').fill('654321');
         await page.locator('form').getByRole('button', { name: '注册' }).click();
         await expectVisible(page.getByText('两次输入的密码不一致'));
