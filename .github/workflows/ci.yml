@@ -239,4 +239,7 @@ jobs:
 
       - name: Dump logs on failure
         if: failure()
-        run: tail -n 120 /tmp/*.log || true
+        run: |
+          echo "===== user-service ====="; tail -n 400 /tmp/user.log || true
+          echo "===== gateway ====="; tail -n 200 /tmp/gateway.log || true
+          echo "===== others ====="; tail -n 80 /tmp/content.log /tmp/practice.log /tmp/insight.log /tmp/ai.log /tmp/vite.log || true
