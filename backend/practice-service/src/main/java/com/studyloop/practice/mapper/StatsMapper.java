@@ -30,19 +30,20 @@ public interface StatsMapper {
     long countQuestions(@Param("userId") Long userId, @Param("courseId") Long courseId);
 
     @Select("SELECT COUNT(*) FROM attempt a JOIN question q ON q.id = a.question_id "
-            + "WHERE a.user_id = #{userId} AND q.review_status = 'ACCEPTED' "
+            + "WHERE a.user_id = #{userId} AND q.deleted = 0 AND q.review_status = 'ACCEPTED' "
             + "AND (#{courseId} IS NULL OR q.course_id = #{courseId}) AND a.answered_at >= CURDATE()")
     long countReviewedToday(@Param("userId") Long userId, @Param("courseId") Long courseId);
 
     @Select("SELECT COUNT(*) FROM attempt a JOIN question q ON q.id = a.question_id "
-            + "WHERE a.user_id = #{userId} AND q.review_status = 'ACCEPTED' "
+            + "WHERE a.user_id = #{userId} AND q.deleted = 0 AND q.review_status = 'ACCEPTED' "
             + "AND (#{courseId} IS NULL OR q.course_id = #{courseId})")
     long countAllReviews(@Param("userId") Long userId, @Param("courseId") Long courseId);
 
     /** 最近作答过的日期，倒序，最多取 400 天够用了 */
     @Select("SELECT DISTINCT DATE(a.answered_at) AS d FROM attempt a "
             + "JOIN question q ON q.id = a.question_id "
-            + "WHERE a.user_id = #{userId} AND (#{courseId} IS NULL OR q.course_id = #{courseId}) "
+            + "WHERE a.user_id = #{userId} AND q.deleted = 0 AND q.review_status = 'ACCEPTED' "
+            + "AND (#{courseId} IS NULL OR q.course_id = #{courseId}) "
             + "ORDER BY d DESC LIMIT 400")
     List<LocalDate> recentReviewDates(@Param("userId") Long userId, @Param("courseId") Long courseId);
 
@@ -67,7 +68,7 @@ public interface StatsMapper {
             + "       COUNT(*) AS reviewCount, "
             + "       SUM(CASE WHEN a.score >= 1 THEN 1 ELSE 0 END) AS correctCount "
             + "FROM attempt a JOIN question q ON q.id = a.question_id "
-            + "WHERE a.user_id = #{userId} AND q.review_status = 'ACCEPTED' "
+            + "WHERE a.user_id = #{userId} AND q.deleted = 0 AND q.review_status = 'ACCEPTED' "
             + "AND (#{courseId} IS NULL OR q.course_id = #{courseId}) AND a.answered_at >= #{fromDate} "
             + "GROUP BY DATE(a.answered_at) "
             + "ORDER BY statDate")
@@ -81,7 +82,7 @@ public interface StatsMapper {
             + "       SUM(CASE WHEN a.score >= 1 THEN 1 ELSE 0 END) AS correctCount, "
             + "       SUM(CASE WHEN a.score < 1 THEN 1 ELSE 0 END) AS wrongCount "
             + "FROM attempt a JOIN question q ON q.id = a.question_id "
-            + "WHERE a.user_id = #{userId} AND q.review_status = 'ACCEPTED' "
+            + "WHERE a.user_id = #{userId} AND q.deleted = 0 AND q.review_status = 'ACCEPTED' "
             + "AND (#{courseId} IS NULL OR q.course_id = #{courseId}) "
             + "AND a.answered_at >= #{from} AND a.answered_at < #{to} "
             + "GROUP BY DATE(a.answered_at) "
@@ -97,7 +98,7 @@ public interface StatsMapper {
             + "       SUM(CASE WHEN a.score >= 1 THEN 1 ELSE 0 END) AS correctCount, "
             + "       SUM(CASE WHEN a.score < 1 THEN 1 ELSE 0 END) AS wrongCount "
             + "FROM attempt a JOIN question q ON q.id = a.question_id "
-            + "WHERE a.user_id = #{userId} AND q.review_status = 'ACCEPTED' "
+            + "WHERE a.user_id = #{userId} AND q.deleted = 0 AND q.review_status = 'ACCEPTED' "
             + "AND (#{courseId} IS NULL OR q.course_id = #{courseId}) "
             + "AND DATE(a.answered_at) = #{date}")
     DailyStatsVO dailySummary(@Param("userId") Long userId,
@@ -108,7 +109,7 @@ public interface StatsMapper {
     @Select("SELECT a.id AS attemptId, a.question_id AS questionId, q.stem, q.type, a.score, "
             + "       a.answered_at AS answeredAt "
             + "FROM attempt a JOIN question q ON q.id = a.question_id "
-            + "WHERE a.user_id = #{userId} AND q.review_status = 'ACCEPTED' "
+            + "WHERE a.user_id = #{userId} AND q.deleted = 0 AND q.review_status = 'ACCEPTED' "
             + "AND (#{courseId} IS NULL OR q.course_id = #{courseId}) "
             + "AND DATE(a.answered_at) = #{date} AND a.score < 1 "
             + "ORDER BY a.answered_at DESC, a.id DESC")
