@@ -167,7 +167,7 @@ const resetWeak = async (item: any) => {
 
 const statCards = computed(() => [
     {
-        label: '题库里的题目',
+        label: '已通过题目',
         value: overview.value.totalQuestions,
         unit: ' 道',
         color: '#4c6ef5',
