@@ -1,250 +1,338 @@
 <template>
-    <div class="practice mx-auto max-w-3xl">
-        <LoadError v-if="loadError" :message="loadError" @retry="load" />
-        <header class="mb-4 flex items-center justify-between gap-3">
-            <button
-                type="button"
-                class="text-sm text-ink-muted outline-none hover:text-ink"
-                @click="exit"
-            >
-                ← 首页
-            </button>
-            <div class="flex items-center gap-3">
-                <select
-                    v-if="!singleQuestionId"
-                    v-model.number="courseId"
-                    aria-label="选择课程"
-                    class="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink outline-none focus:border-brand"
-                    @change="load"
-                >
-                    <option :value="null">全部课程</option>
-                    <option v-for="c in courses" :key="c.id" :value="c.id">{{ c.name }}</option>
-                </select>
-                <div v-if="questions.length && !finished" class="text-xs text-ink-muted">
-                    第 {{ index + 1 }} / {{ questions.length }} 题 · 答对 {{ correct }} / {{ answered }}
-                </div>
-            </div>
-        </header>
+    <div class="practice practice-page w-full">
+        <LoadError v-if="loadError" :message="loadError" @retry="reload" />
 
-        <div v-if="questions.length && !finished" class="mb-4 h-1 overflow-hidden rounded-full bg-surface-2">
-            <span
-                class="block h-full rounded-full bg-brand transition-all"
-                :style="{ width: `${Math.round((index / questions.length) * 100)}%` }"
-            ></span>
-        </div>
+        <!-- 1. 先选课程 -->
+        <section v-if="stage === 'course'" class="stage">
+            <header class="stage-head">
+                <p class="stage-eyebrow">PRACTICE</p>
+                <h1 class="stage-title">从哪门课开始？</h1>
+                <p class="stage-subtitle">先选课程，再决定按章节练，还是让系统随机抽一组题。</p>
+            </header>
 
-        <div v-if="loading" class="space-y-3 rounded-xl border border-line bg-surface p-6">
-            <div class="h-4 w-24 animate-pulse rounded bg-surface-2"></div>
-            <div class="h-6 w-3/4 animate-pulse rounded bg-surface-2"></div>
-            <div class="h-12 animate-pulse rounded bg-surface-2"></div>
-            <div class="h-12 animate-pulse rounded bg-surface-2"></div>
-        </div>
-
-        <section v-else-if="!questions.length" class="rounded-xl border border-line bg-surface p-8 text-center">
-            <h1 class="text-xl font-semibold text-ink-strong">没有到期题目</h1>
-            <p class="mt-2 text-sm text-ink-muted">可以去补题，或做一组自测。</p>
-            <div class="mt-6 flex justify-center gap-3">
-                <button
-                    type="button"
-                    class="rounded-md bg-brand px-4 py-2 text-sm text-white hover:opacity-90"
-                    @click="router.push('/ai')"
-                >
-                    去 AI 出题
-                </button>
-                <button
-                    type="button"
-                    class="rounded-md border border-line px-4 py-2 text-sm text-ink hover:bg-surface-2"
-                    @click="router.push('/dashboard')"
-                >
-                    返回首页
-                </button>
-            </div>
-        </section>
-
-        <section v-else-if="finished" class="rounded-xl border border-line bg-surface p-8 text-center">
-            <h1 class="text-xl font-semibold text-ink-strong">这一组完成</h1>
-            <p class="mt-2 text-sm text-ink-muted">
-                共作答 <b class="text-ink">{{ answered }}</b> 题，答对
-                <b class="text-ink">{{ correct }}</b> 题。
-            </p>
-            <div class="mt-6 flex justify-center gap-3">
-                <button
-                    type="button"
-                    class="rounded-md bg-brand px-4 py-2 text-sm text-white hover:opacity-90"
-                    @click="restart"
-                >
-                    再来一组
-                </button>
-                <button
-                    type="button"
-                    class="rounded-md border border-line px-4 py-2 text-sm text-ink hover:bg-surface-2"
-                    @click="router.push('/dashboard')"
-                >
-                    返回首页
-                </button>
-            </div>
-        </section>
-
-        <section v-else class="rounded-xl border border-line bg-surface p-6 sm:p-8">
-            <transition name="question-swap" mode="out-in">
-            <div :key="index" class="min-h-[420px]">
-            <div class="mb-3 flex items-center gap-3 text-xs text-ink-muted">
-                <span class="rounded-full bg-brand-soft px-2 py-0.5 text-ink-blue">{{ typeText(current.type) }}</span>
-                <SourceTag v-if="current.materialId" type="PPT" />
+            <div v-if="loadingCourses" class="course-grid">
+                <div v-for="i in 4" :key="i" class="h-44 animate-pulse rounded-2xl border border-line bg-surface"></div>
             </div>
 
-            <h1 ref="stemEl" tabindex="-1" class="text-lg font-medium leading-relaxed text-ink-strong outline-none sm:text-xl">{{ current.stem }}</h1>
-
-            <div v-if="isChoice" class="mt-6 space-y-2.5">
+            <div v-else-if="courses.length" class="course-grid">
                 <button
-                    v-for="option in displayOptions"
-                    :key="option.value"
+                    v-for="(course, i) in courses"
+                    :key="course.id"
                     type="button"
-                    class="flex w-full items-start gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors disabled:cursor-default"
-                    :class="optionTone(option.value)"
-                    :aria-pressed="selectedValues.includes(option.value)"
-                    :disabled="!!result"
-                    @click="select(option.value)"
+                    class="course-card group"
+                    @click="chooseCourse(course)"
                 >
-                    <span class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-current text-[11px]">
-                        {{ option.badge }}
+                    <span class="course-no">{{ String(i + 1).padStart(2, '0') }}</span>
+                    <div class="min-w-0 flex-1">
+                        <h2 class="course-name">{{ course.name }}</h2>
+                        <p class="course-desc">{{ course.description || '进入课程，按章节练习或随机复习。' }}</p>
+                    </div>
+                    <span class="course-enter">
+                        进入课程
+                        <ArrowRightIcon class="size-5 transition-transform group-hover:translate-x-1" />
                     </span>
-                    <span class="text-ink">{{ option.text }}</span>
                 </button>
             </div>
 
-            <input
-                v-else-if="current.type === 'BLANK'"
-                v-model="blank"
-                class="mt-6 w-full rounded-md border border-line bg-reader px-3 py-2.5 text-sm outline-none focus:border-brand"
-                placeholder="输入答案后提交"
-                :disabled="!!result"
-                @keyup.enter="submit"
-            />
+            <div v-else class="empty-panel">
+                <BookOpenIcon class="size-10 text-ink-subtle" />
+                <h2>还没有课程</h2>
+                <p>先去课程与资料新建一门课，再回来做题。</p>
+                <button type="button" class="primary-button" @click="router.push('/courses')">去新建课程</button>
+            </div>
+        </section>
 
-            <div v-else class="mt-6">
-                <textarea
-                    v-model="subjectiveAnswer"
-                    rows="5"
-                    class="w-full resize-y rounded-md border border-line bg-reader px-3 py-2.5 text-sm outline-none focus:border-brand"
-                    placeholder="输入答案"
-                    :disabled="!!result"
-                ></textarea>
+        <!-- 2. 选章节 / 自主复习 -->
+        <section v-else-if="stage === 'chapter'" class="stage">
+            <button type="button" class="back-link" @click="backToCourses">
+                <ArrowLeftIcon class="size-4" />
+                全部课程
+            </button>
 
-                <div class="mt-3 flex flex-wrap items-center gap-3">
-                    <button
-                        type="button"
-                        class="rounded-md bg-brand px-3 py-1.5 text-xs text-white disabled:opacity-40"
-                        :disabled="!subjectiveAnswer.trim() || !!result || grading"
-                        @click="gradeSubjective"
-                    >
-                        {{ grading ? '判分中…' : 'AI 判分' }}
-                    </button>
-                    <button
-                        v-if="!revealed"
-                        type="button"
-                        class="text-xs text-ink-muted underline-offset-2 hover:underline"
-                        @click="revealAnswer"
-                    >
-                        显示参考答案
-                    </button>
+            <header class="stage-head">
+                <p class="stage-eyebrow">COURSE</p>
+                <h1 class="stage-title">{{ selectedCourse?.name }}</h1>
+                <p class="stage-subtitle">选一个章节做针对练习，或者直接开始自主复习。</p>
+            </header>
+
+            <button type="button" class="autonomous-card group" @click="startAutonomous">
+                <span class="autonomous-icon"><ShuffleIcon class="size-7" /></span>
+                <div class="min-w-0 flex-1 text-left">
+                    <h2>自主复习</h2>
+                    <p>从这门课的全部题目里随机抽一组，不限定章节。</p>
                 </div>
+                <span class="autonomous-count">{{ bankQuestions.length }} 题</span>
+                <ArrowRightIcon class="size-6 shrink-0 transition-transform group-hover:translate-x-1" />
+            </button>
 
-                <div v-if="gradeResult" role="status" aria-live="polite" class="mt-4 rounded-lg border border-line bg-surface-2 p-4">
-                    <div class="flex items-baseline gap-3">
-                        <b class="text-lg text-ink-strong">{{ Math.round((gradeResult.score || 0) * 100) }} 分</b>
-                        <span class="text-xs text-ink-muted">{{ gradeResult.comment }}</span>
-                    </div>
-                    <div v-for="(point, i) in gradeResult.points || []" :key="i" class="mt-2 flex gap-2 text-xs">
-                        <span :class="point.hit ? 'text-ok' : 'text-danger'">{{ point.hit ? '✓' : '✕' }}</span>
-                        <span class="text-ink">{{ point.point }}</span>
-                        <span v-if="point.comment" class="text-ink-muted">{{ point.comment }}</span>
-                    </div>
-                </div>
-
-                <div v-if="revealed" class="mt-4 rounded-lg border border-line bg-reader p-4 text-sm">
-                    <div><span class="text-xs text-ink-muted">答案</span> {{ revealedAnswer || '—' }}</div>
-                    <div v-if="revealedAnalysis" class="mt-2 text-ink-muted">
-                        <span class="text-xs">解析</span> {{ revealedAnalysis }}
-                    </div>
-                </div>
+            <div class="chapter-head">
+                <h2>按章节练习</h2>
+                <span>{{ chapters.length }} 个章节</span>
             </div>
 
-            <div class="mt-6 flex flex-wrap items-center gap-3">
-                <template v-if="!result">
-                    <button
-                        v-if="isObjective"
-                        type="button"
-                        class="rounded-md bg-brand px-4 py-2 text-sm text-white disabled:opacity-40"
-                        :disabled="!canSubmit || submitting"
-                        @click="submit"
-                    >
-                        {{ submitting ? '提交中…' : '提交作答' }}
-                    </button>
-                    <template v-else>
-                        <template v-if="revealed || gradeResult">
-                            <button type="button" class="rounded-md border border-line px-3 py-1.5 text-xs" :disabled="submitting" @click="rate(0)">忘记</button>
-                            <button type="button" class="rounded-md border border-line px-3 py-1.5 text-xs" :disabled="submitting" @click="rate(1)">模糊</button>
-                            <button type="button" class="rounded-md border border-line px-3 py-1.5 text-xs" :disabled="submitting" @click="rate(2)">记住</button>
-                        </template>
-                    </template>
-                    <button type="button" class="text-xs text-ink-muted hover:text-ink" @click="skip">跳过这题</button>
-                </template>
+            <div v-if="loadingChapters" class="chapter-grid">
+                <div v-for="i in 6" :key="i" class="h-28 animate-pulse rounded-xl border border-line bg-surface"></div>
+            </div>
+            <div v-else-if="chapters.length" class="chapter-grid">
                 <button
-                    v-else
+                    v-for="chapter in chapters"
+                    :key="chapter.id"
                     type="button"
-                    class="rounded-md bg-brand px-4 py-2 text-sm text-white"
-                    @click="next"
+                    class="chapter-card group"
+                    :class="{ 'is-empty': chapterQuestionCount(chapter.id) === 0 }"
+                    :disabled="chapterQuestionCount(chapter.id) === 0"
+                    @click="startChapter(chapter)"
                 >
-                    {{ index + 1 === questions.length ? '查看结果' : '下一题' }}
+                    <span class="chapter-no">{{ String(chapter.sort ?? 0).padStart(2, '0') }}</span>
+                    <span class="chapter-title">{{ chapter.title }}</span>
+                    <span class="chapter-meta">
+                        {{ chapterQuestionCount(chapter.id) }} 题
+                        <span v-if="chapterQuestionCount(chapter.id) === 0" class="text-ink-subtle">暂未出题</span>
+                        <ArrowRightIcon v-else class="size-4 transition-transform group-hover:translate-x-0.5" />
+                    </span>
                 </button>
             </div>
+            <div v-else class="empty-panel">
+                <p>这门课还没有章节。</p>
+            </div>
+        </section>
 
-            <div
-                v-if="result"
-                role="status"
-                aria-live="polite"
-                class="mt-5 rounded-lg border p-4"
-                :class="result.score >= 1 ? 'border-ok bg-ok-soft' : result.score > 0 ? 'border-warn bg-warn-soft' : 'border-danger bg-danger-soft'"
-            >
-                <div class="flex items-baseline justify-between gap-3">
-                    <b class="text-sm">{{ result.score >= 1 ? '回答正确' : result.score > 0 ? '部分正确' : '回答错误' }}</b>
-                    <span v-if="result.nextDueDate" class="text-xs text-ink-muted">下次 {{ result.nextDueDate }}</span>
+        <!-- 3. 答题会话 -->
+        <section v-else class="stage session-stage">
+            <header class="session-head">
+                <button type="button" class="back-link" @click="leaveSession">
+                    <ArrowLeftIcon class="size-4" />
+                    {{ sessionMode === 'SINGLE' ? '返回错题本' : '退出练习' }}
+                </button>
+                <div class="session-crumb">
+                    <span>{{ selectedCourse?.name || '错题重练' }}</span>
+                    <span v-if="sessionChapter" class="text-ink-subtle">/</span>
+                    <span v-if="sessionChapter" class="text-ink-muted">{{ sessionChapter }}</span>
+                    <span class="text-ink-subtle">/</span>
+                    <span class="text-ink-muted">{{ modeLabel }}</span>
                 </div>
-                <div class="mt-2 text-sm">正确答案：{{ (result.correctAnswer || []).join('、') || '—' }}</div>
-                <div v-if="result.analysis" class="mt-1 text-sm text-ink-muted">解析：{{ result.analysis }}</div>
-                <div v-if="result.masterySynced === false" class="mt-2 text-xs text-ink-muted">
-                    成绩已保存，掌握度统计会在一分钟内补上
+                <div v-if="questions.length && !finished" class="session-progress-text">
+                    第 <b>{{ index + 1 }}</b> / {{ questions.length }} 题
+                </div>
+            </header>
+
+            <div v-if="questions.length && !finished" class="session-bar">
+                <span :style="{ width: `${Math.round(((index + (result ? 1 : 0)) / questions.length) * 100)}%` }"></span>
+            </div>
+
+            <div v-if="loadingSession" class="question-loading">
+                <div class="h-6 w-1/3 animate-pulse rounded bg-surface-2"></div>
+                <div class="mt-5 h-10 w-4/5 animate-pulse rounded bg-surface-2"></div>
+                <div v-for="i in 4" :key="i" class="mt-3 h-14 animate-pulse rounded-lg bg-surface-2"></div>
+            </div>
+
+            <div v-else-if="finished" class="finished-card">
+                <span class="finished-kicker">SESSION COMPLETE</span>
+                <h1>这一组完成</h1>
+                <p>共作答 <b>{{ answered }}</b> 题，答对 <b>{{ correct }}</b> 题。</p>
+                <div class="finished-actions">
+                    <button type="button" class="primary-button" @click="restart">再练一组</button>
+                    <button type="button" class="secondary-button" @click="leaveSession">返回选章节</button>
                 </div>
             </div>
+
+            <div v-else-if="!questions.length" class="empty-panel">
+                <h2>{{ sessionMode === 'SINGLE' ? '题目不存在' : '当前范围没有题目' }}</h2>
+                <p>{{ sessionMode === 'SINGLE' ? '这道题可能已被删除。' : '换一个章节，或者先到题库补充题目。' }}</p>
+                <button type="button" class="primary-button" @click="leaveSession">返回选择</button>
             </div>
-            </transition>
+
+            <div v-else class="session-grid">
+                <article class="question-card">
+                    <div class="question-meta">
+                        <span class="type-pill">{{ typeText(current.type) }}</span>
+                        <span v-if="current.difficulty" class="text-ink-subtle">难度 {{ current.difficulty }}</span>
+                    </div>
+
+                    <transition name="question-swap" mode="out-in">
+                        <div :key="index">
+                            <h1 ref="stemEl" tabindex="-1" class="question-stem outline-none">{{ current.stem }}</h1>
+
+                            <div v-if="isChoice" class="option-stack">
+                                <button
+                                    v-for="option in displayOptions"
+                                    :key="option.value"
+                                    type="button"
+                                    class="option-button"
+                                    :class="optionTone(option.value)"
+                                    :aria-pressed="selectedValues.includes(option.value)"
+                                    :disabled="!!result"
+                                    @click="select(option.value)"
+                                >
+                                    <span class="option-badge">{{ option.badge }}</span>
+                                    <span>{{ option.text }}</span>
+                                </button>
+                            </div>
+
+                            <input
+                                v-else-if="current.type === 'BLANK'"
+                                v-model="blank"
+                                class="answer-input"
+                                placeholder="输入答案后提交"
+                                :disabled="!!result"
+                                @keyup.enter="submit"
+                            />
+
+                            <div v-else class="mt-6">
+                                <textarea
+                                    v-model="subjectiveAnswer"
+                                    rows="7"
+                                    class="answer-input resize-y"
+                                    placeholder="输入你的答案"
+                                    :disabled="!!result"
+                                ></textarea>
+                                <div class="mt-3 flex flex-wrap items-center gap-3">
+                                    <button
+                                        type="button"
+                                        class="primary-button !h-9 !px-4 !text-sm"
+                                        :disabled="!subjectiveAnswer.trim() || !!result || grading"
+                                        @click="gradeSubjective"
+                                    >{{ grading ? '判分中…' : 'AI 判分' }}</button>
+                                    <button
+                                        v-if="!revealed"
+                                        type="button"
+                                        class="text-sm text-ink-muted underline-offset-2 hover:underline"
+                                        @click="revealAnswer"
+                                    >显示参考答案</button>
+                                </div>
+
+                                <div v-if="gradeResult" class="grade-box">
+                                    <div class="flex items-baseline gap-3">
+                                        <b>{{ Math.round((gradeResult.score || 0) * 100) }} 分</b>
+                                        <span>{{ gradeResult.comment }}</span>
+                                    </div>
+                                    <div v-for="(point, i) in gradeResult.points || []" :key="i" class="mt-2 flex gap-2">
+                                        <span :class="point.hit ? 'text-ok' : 'text-danger'">{{ point.hit ? '✓' : '✕' }}</span>
+                                        <span class="text-ink">{{ point.point }}</span>
+                                        <span v-if="point.comment" class="text-ink-muted">{{ point.comment }}</span>
+                                    </div>
+                                </div>
+
+                                <div v-if="revealed" class="reveal-box">
+                                    <div><span>答案</span>{{ revealedAnswer || '—' }}</div>
+                                    <div v-if="revealedAnalysis"><span>解析</span>{{ revealedAnalysis }}</div>
+                                </div>
+                            </div>
+
+                            <div class="question-actions">
+                                <template v-if="!result">
+                                    <button
+                                        v-if="isObjective"
+                                        type="button"
+                                        class="primary-button"
+                                        :disabled="!canSubmit || submitting"
+                                        @click="submit"
+                                    >{{ submitting ? '提交中…' : '提交作答' }}</button>
+                                    <template v-else-if="revealed || gradeResult">
+                                        <button type="button" class="secondary-button" :disabled="submitting" @click="rate(0)">忘记</button>
+                                        <button type="button" class="secondary-button" :disabled="submitting" @click="rate(1)">模糊</button>
+                                        <button type="button" class="secondary-button" :disabled="submitting" @click="rate(2)">记住</button>
+                                    </template>
+                                    <button type="button" class="skip-link" @click="skip">跳过这题</button>
+                                </template>
+                                <button v-else type="button" class="primary-button" @click="next">
+                                    {{ index + 1 === questions.length ? '查看结果' : '下一题' }}
+                                </button>
+                            </div>
+
+                            <div v-if="result" class="result-box" :class="resultTone">
+                                <div class="flex items-baseline justify-between gap-3">
+                                    <b>{{ result.score >= 1 ? '回答正确' : result.score > 0 ? '部分正确' : '回答错误' }}</b>
+                                    <span v-if="result.nextDueDate" class="text-sm font-normal text-ink-muted">下次 {{ result.nextDueDate }}</span>
+                                </div>
+                                <p>正确答案：{{ (result.correctAnswer || []).join('、') || '—' }}</p>
+                                <p v-if="result.analysis">解析：{{ result.analysis }}</p>
+                                <p v-if="result.masterySynced === false" class="text-sm">成绩已保存，掌握度统计会在一分钟内补上。</p>
+                            </div>
+                        </div>
+                    </transition>
+                </article>
+
+                <aside class="session-aside">
+                    <div class="aside-card">
+                        <p class="aside-label">当前进度</p>
+                        <div class="aside-progress">
+                            <b>{{ index + 1 }}</b>
+                            <span>/ {{ questions.length }}</span>
+                        </div>
+                        <div class="aside-stats">
+                            <div><b>{{ answered }}</b><span>已答</span></div>
+                            <div><b>{{ correct }}</b><span>答对</span></div>
+                            <div><b>{{ questions.length - answered }}</b><span>剩余</span></div>
+                        </div>
+                    </div>
+
+                    <div class="aside-card">
+                        <p class="aside-label">练习范围</p>
+                        <p class="aside-course">{{ selectedCourse?.name || '错题重练' }}</p>
+                        <p class="aside-muted">{{ sessionChapter || '全部章节' }}</p>
+                        <p class="aside-mode">{{ modeLabel }}</p>
+                    </div>
+
+                    <button type="button" class="secondary-button w-full" @click="leaveSession">
+                        {{ sessionMode === 'SINGLE' ? '返回错题本' : '退出练习' }}
+                    </button>
+                </aside>
+            </div>
         </section>
     </div>
 </template>
-
 
 <script setup lang="ts">
 import LoadError from '@/components/load-error.vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { aiGradeQuestion, getCourses, getDueQuestions, getQuestion, rateQuestion, submitQuestionAnswer } from '@/api';
+import { ArrowLeftIcon, ArrowRightIcon, BookOpenIcon, ShuffleIcon } from '@lucide/vue';
+import {
+    aiGradeQuestion,
+    getChapters,
+    getCourses,
+    getQuestion,
+    getQuestions,
+    rateQuestion,
+    submitQuestionAnswer
+} from '@/api';
 import { http } from '@/utils/request';
+import type { Chapter, Course, Question } from '@/api/types';
+
+type Stage = 'course' | 'chapter' | 'session';
+type SessionMode = 'AUTO' | 'CHAPTER' | 'SINGLE';
+
+interface PracticeQuestion {
+    questionId: number;
+    type: string;
+    stem: string;
+    options: string[];
+    difficulty?: number;
+    materialId?: number | null;
+}
 
 const router = useRouter();
 const route = useRoute();
-
-const loading = ref(true);
+const stage = ref<Stage>('course');
+const loadingCourses = ref(true);
+const loadingChapters = ref(false);
+const loadingSession = ref(false);
 const loadError = ref('');
-const submitting = ref(false);
-const questions = ref<any[]>([]);
-const courses = ref<any[]>([]);
-const courseId = ref<number | null>(null);
-const courseInitialized = ref(false);
+const courses = ref<Course[]>([]);
+const chapters = ref<Chapter[]>([]);
+const selectedCourse = ref<Course | null>(null);
+const bankQuestions = ref<Question[]>([]);
+const questions = ref<PracticeQuestion[]>([]);
+const sessionMode = ref<SessionMode>('AUTO');
+const sessionChapter = ref('');
+const sessionSource = ref<PracticeQuestion[]>([]);
+
 const index = ref(0);
 const correct = ref(0);
 const answered = ref(0);
+const submitting = ref(false);
 const single = ref('');
 const multiple = ref<string[]>([]);
 const blank = ref('');
@@ -256,73 +344,17 @@ const subjectiveAnswer = ref('');
 const grading = ref(false);
 const gradeResult = ref<any>(null);
 const startAt = ref(Date.now());
+const stemEl = ref<HTMLElement | null>(null);
 
-const singleQuestionId = computed(() => Number(route.query.questionId || 0));
-const current = computed(() => questions.value[index.value] || {});
+const current = computed<any>(() => questions.value[index.value] || {});
 const finished = computed(() => questions.value.length > 0 && index.value >= questions.value.length);
-
-const isObjective = computed(() =>
-    ['SINGLE', 'MULTIPLE', 'JUDGE', 'BLANK'].includes(current.value?.type)
-);
+const singleQuestionId = computed(() => Number(route.query.questionId || 0));
 const isChoice = computed(() => ['SINGLE', 'MULTIPLE', 'JUDGE'].includes(current.value?.type));
-
-const displayOptions = computed(() => {
-    if (!current.value?.type) {
-        return [];
-    }
-    if (current.value.type === 'JUDGE') {
-        return [
-            { value: '正确', badge: '✓', text: '正确' },
-            { value: '错误', badge: '✕', text: '错误' }
-        ];
-    }
-    return (current.value.options || []).map((text: string, i: number) => ({
-        value: String.fromCharCode(65 + i),
-        badge: String.fromCharCode(65 + i),
-        text
-    }));
-});
-
-const optionTone = (value: string) => {
-    if (!result.value) {
-        return selectedValues.value.includes(value)
-            ? 'border-brand bg-brand-soft'
-            : 'border-line hover:bg-surface-2';
-    }
-    const correct = result.value.correctAnswer || [];
-    if (correct.includes(value)) {
-        return 'border-ok bg-ok-soft';
-    }
-    return selectedValues.value.includes(value)
-        ? 'border-danger bg-danger-soft'
-        : 'border-line opacity-60';
-};
-
-const selectedValues = computed(() => {
-    if (current.value?.type === 'MULTIPLE') {
-        return multiple.value;
-    }
-    return single.value ? [single.value] : [];
-});
-
-const canSubmit = computed(() => {
-    if (current.value?.type === 'MULTIPLE') {
-        return multiple.value.length > 0;
-    }
-    if (current.value?.type === 'BLANK') {
-        return blank.value.trim().length > 0;
-    }
-    return single.value !== '';
-});
-
-const resultClass = computed(() => {
-    if (!result.value) {
-        return '';
-    }
-    if (result.value.score >= 1) {
-        return 'ok';
-    }
-    return result.value.score > 0 ? 'part' : 'bad';
+const isObjective = computed(() => ['SINGLE', 'MULTIPLE', 'JUDGE', 'BLANK'].includes(current.value?.type));
+const modeLabel = computed(() => {
+    if (sessionMode.value === 'SINGLE') return '错题重练';
+    if (sessionMode.value === 'CHAPTER') return '章节练习';
+    return '自主复习';
 });
 
 const typeMap: Record<string, string> = {
@@ -335,34 +367,52 @@ const typeMap: Record<string, string> = {
     COMPOSITE: '综合',
     IMAGE: '图片'
 };
-const typeText = (type: string) => typeMap[type] || type;
+const typeText = (type: string) => typeMap[type] || type || '题目';
 
-const choiceClass = (value: string) => {
-    const selected = selectedValues.value.includes(value);
-    if (result.value) {
-        const correctAnswer = result.value.correctAnswer || [];
-        if (correctAnswer.includes(value)) {
-            return 'correct';
-        }
-        if (selected) {
-            return 'wrong';
-        }
-        return 'muted';
+const displayOptions = computed(() => {
+    if (current.value?.type === 'JUDGE') {
+        return [
+            { value: '正确', badge: '✓', text: '正确' },
+            { value: '错误', badge: '✕', text: '错误' }
+        ];
     }
-    return selected ? 'selected' : '';
+    return (current.value?.options || []).map((text: string, i: number) => ({
+        value: String.fromCharCode(65 + i),
+        badge: String.fromCharCode(65 + i),
+        text
+    }));
+});
+
+const selectedValues = computed(() => {
+    if (current.value?.type === 'MULTIPLE') return multiple.value;
+    return single.value ? [single.value] : [];
+});
+
+const canSubmit = computed(() => {
+    if (current.value?.type === 'MULTIPLE') return multiple.value.length > 0;
+    if (current.value?.type === 'BLANK') return blank.value.trim().length > 0;
+    return single.value !== '';
+});
+
+const resultTone = computed(() => {
+    if (!result.value) return '';
+    if (result.value.score >= 1) return 'is-ok';
+    return result.value.score > 0 ? 'is-part' : 'is-bad';
+});
+
+const optionTone = (value: string) => {
+    if (!result.value) return selectedValues.value.includes(value) ? 'is-selected' : '';
+    const correctAnswer = result.value.correctAnswer || [];
+    if (correctAnswer.includes(value)) return 'is-correct';
+    return selectedValues.value.includes(value) ? 'is-wrong' : 'is-muted';
 };
 
 const select = (value: string) => {
-    if (result.value) {
-        return;
-    }
+    if (result.value) return;
     if (current.value.type === 'MULTIPLE') {
         const i = multiple.value.indexOf(value);
-        if (i >= 0) {
-            multiple.value.splice(i, 1);
-        } else {
-            multiple.value.push(value);
-        }
+        if (i >= 0) multiple.value.splice(i, 1);
+        else multiple.value.push(value);
         return;
     }
     single.value = value;
@@ -381,49 +431,157 @@ const resetCard = () => {
     startAt.value = Date.now();
 };
 
-const load = async () => {
-    loading.value = true;
+const loadCourses = async () => {
+    loadingCourses.value = true;
     loadError.value = '';
     try {
-        const singleId = singleQuestionId.value;
-        if (singleId) {
-            // 从错题本「重练」进来：只做这一道题，课程跟着题目走
-            const detail = await getQuestion(singleId);
-            courseId.value = detail.courseId;
-            questions.value = [{ ...detail, questionId: detail.id }];
-        } else {
-            if (!courses.value.length) {
-                const data = await getCourses({ page: 1, size: 100 });
-                courses.value = data.records || [];
-            }
-            if (!courseInitialized.value) {
-                const queryCourse = Number(route.query.courseId || 0);
-                courseId.value = courses.value.some((c: any) => c.id === queryCourse)
-                    ? queryCourse
-                    : (courses.value[0]?.id ?? null);
-                courseInitialized.value = true;
-            }
-            const data = await getDueQuestions(20, courseId.value);
-            questions.value = data.questions || [];
-        }
-        index.value = 0;
-        answered.value = 0;
-        correct.value = 0;
-        resetCard();
+        const data = await getCourses({ page: 1, size: 100 });
+        courses.value = data.records || [];
     } catch (error: any) {
-        loadError.value = error?.message || '题目加载失败';
+        loadError.value = error?.message || '课程加载失败';
     } finally {
-        loading.value = false;
+        loadingCourses.value = false;
     }
 };
 
+const fetchBank = async (courseId: number) => {
+    const all: Question[] = [];
+    let page = 1;
+    while (page <= 5) {
+        const data = await getQuestions({ page, size: 100, courseId });
+        const rows = data.records || [];
+        all.push(...rows.filter((q) => !q.reviewStatus || q.reviewStatus === 'ACCEPTED'));
+        if (rows.length < 100 || all.length >= (data.total || 0)) break;
+        page += 1;
+    }
+    return all;
+};
+
+const chooseCourse = async (course: Course) => {
+    selectedCourse.value = course;
+    stage.value = 'chapter';
+    loadingChapters.value = true;
+    chapters.value = [];
+    bankQuestions.value = [];
+    try {
+        const [chapterList, bank] = await Promise.all([getChapters(course.id), fetchBank(course.id)]);
+        chapters.value = chapterList;
+        bankQuestions.value = bank;
+    } catch (error: any) {
+        loadError.value = error?.message || '章节加载失败';
+    } finally {
+        loadingChapters.value = false;
+    }
+};
+
+const chapterQuestionCount = (chapterId: number) =>
+    bankQuestions.value.filter((q) => q.chapterId === chapterId).length;
+
+const shuffle = <T,>(list: T[]) => {
+    const copy = [...list];
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+};
+
+const toPracticeQuestions = (list: Question[]) =>
+    shuffle(list).slice(0, 30).map((q) => ({
+        questionId: q.id,
+        type: q.type,
+        stem: q.stem,
+        options: q.options || [],
+        difficulty: q.difficulty,
+        materialId: q.materialId
+    }));
+
+const beginSession = (list: Question[], mode: SessionMode, chapterTitle = '') => {
+    if (!list.length) {
+        ElMessage.info('这个范围还没有题目');
+        return;
+    }
+    questions.value = toPracticeQuestions(list);
+    sessionSource.value = [...questions.value];
+    sessionMode.value = mode;
+    sessionChapter.value = chapterTitle;
+    index.value = 0;
+    answered.value = 0;
+    correct.value = 0;
+    resetCard();
+    stage.value = 'session';
+};
+
+const startAutonomous = () => beginSession(bankQuestions.value, 'AUTO');
+const startChapter = (chapter: Chapter) =>
+    beginSession(
+        bankQuestions.value.filter((q) => q.chapterId === chapter.id),
+        'CHAPTER',
+        chapter.title
+    );
+
+const loadSingleIntoSession = (detail: Question) => {
+    questions.value = [{
+        questionId: detail.id,
+        type: detail.type,
+        stem: detail.stem,
+        options: detail.options || [],
+        difficulty: detail.difficulty,
+        materialId: detail.materialId
+    }];
+    sessionSource.value = [...questions.value];
+    sessionMode.value = 'SINGLE';
+    sessionChapter.value = '';
+    index.value = 0;
+    answered.value = 0;
+    correct.value = 0;
+    resetCard();
+    stage.value = 'session';
+};
+
+const startSingle = async (questionId: number) => {
+    loadingSession.value = true;
+    loadError.value = '';
+    try {
+        const detail = await getQuestion(questionId);
+        selectedCourse.value = courses.value.find((c) => c.id === detail.courseId) || null;
+        loadSingleIntoSession(detail);
+    } catch (error: any) {
+        loadError.value = error?.message || '题目加载失败';
+    } finally {
+        loadingSession.value = false;
+    }
+};
+
+const backToCourses = () => {
+    stage.value = 'course';
+    selectedCourse.value = null;
+    chapters.value = [];
+    bankQuestions.value = [];
+};
+
+const leaveSession = () => {
+    if (sessionMode.value === 'SINGLE') {
+        router.push('/wrong-book');
+        return;
+    }
+    stage.value = 'chapter';
+    questions.value = [];
+    resetCard();
+};
+
+const restart = () => {
+    if (!sessionSource.value.length) return;
+    questions.value = shuffle(sessionSource.value);
+    index.value = 0;
+    answered.value = 0;
+    correct.value = 0;
+    resetCard();
+};
+
 const buildAnswer = () => {
-    if (current.value.type === 'MULTIPLE') {
-        return [...multiple.value].sort();
-    }
-    if (current.value.type === 'BLANK') {
-        return [blank.value.trim()];
-    }
+    if (current.value.type === 'MULTIPLE') return [...multiple.value].sort();
+    if (current.value.type === 'BLANK') return [blank.value.trim()];
     return [single.value];
 };
 
@@ -441,25 +599,21 @@ const submit = async () => {
         );
         result.value = data;
         answered.value += 1;
-        if (data.score >= 1) {
-            correct.value += 1;
-        }
+        if (data.score >= 1) correct.value += 1;
     } finally {
         submitting.value = false;
     }
 };
 
 const revealAnswer = async () => {
-    const detail = await http.get(`/questions/${current.value.questionId}`);
+    const detail = await http.get<Question>(`/questions/${current.value.questionId}`);
     revealedAnswer.value = (detail.answer || []).join('、');
     revealedAnalysis.value = detail.analysis || '';
     revealed.value = true;
 };
 
 const gradeSubjective = async () => {
-    if (!subjectiveAnswer.value.trim()) {
-        return;
-    }
+    if (!subjectiveAnswer.value.trim()) return;
     grading.value = true;
     try {
         gradeResult.value = await aiGradeQuestion(current.value.questionId, subjectiveAnswer.value.trim());
@@ -474,15 +628,11 @@ const rate = async (rating: number) => {
         const data = await rateQuestion(current.value.questionId, rating, Date.now() - startAt.value);
         result.value = data;
         answered.value += 1;
-        if (data.score >= 1) {
-            correct.value += 1;
-        }
+        if (data.score >= 1) correct.value += 1;
     } finally {
         submitting.value = false;
     }
 };
-
-const stemEl = ref<HTMLElement | null>(null);
 
 const next = async () => {
     index.value += 1;
@@ -491,25 +641,669 @@ const next = async () => {
     stemEl.value?.focus({ preventScroll: true });
 };
 
-const skip = () => {
-    next();
+const skip = () => next();
+
+const reload = () => {
+    loadError.value = '';
+    if (stage.value === 'course') loadCourses();
+    else if (selectedCourse.value) chooseCourse(selectedCourse.value);
 };
 
-const restart = () => {
-    load();
-};
+onMounted(async () => {
+    await loadCourses();
+    if (singleQuestionId.value) await startSingle(singleQuestionId.value);
+});
 
-const exit = () => {
-    router.push('/dashboard');
-};
-
-onMounted(load);
-watch(() => route.query.questionId, () => load());
+watch(() => route.query.questionId, async (value) => {
+    if (Number(value || 0)) await startSingle(Number(value));
+});
 </script>
 
 <style scoped>
+.practice-page {
+    min-height: calc(100vh - 7.5rem);
+    color: var(--color-ink);
+}
+.stage {
+    width: 100%;
+    padding: 10px 4px 40px;
+}
+.stage-head {
+    margin-bottom: 30px;
+}
+.stage-eyebrow {
+    color: var(--color-brand);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+}
+.stage-title {
+    margin-top: 8px;
+    color: var(--color-ink-strong);
+    font-size: clamp(30px, 2.4vw, 46px);
+    font-weight: 650;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+}
+.stage-subtitle {
+    margin-top: 10px;
+    color: var(--color-ink-muted);
+    font-size: clamp(14px, 1vw, 17px);
+}
+.course-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+    gap: 18px;
+}
+.course-card {
+    display: flex;
+    min-height: 190px;
+    align-items: flex-start;
+    gap: 20px;
+    border: 1px solid var(--color-line);
+    border-radius: 18px;
+    background: var(--color-surface);
+    padding: 26px;
+    text-align: left;
+    transition: border-color 160ms, box-shadow 160ms, transform 160ms;
+}
+.course-card:hover {
+    border-color: color-mix(in srgb, var(--color-brand) 45%, var(--color-line));
+    box-shadow: 0 18px 40px rgb(28 50 90 / 0.08);
+    transform: translateY(-2px);
+}
+.course-no {
+    display: grid;
+    width: 48px;
+    height: 48px;
+    flex: none;
+    place-items: center;
+    border-radius: 12px;
+    background: var(--color-brand-soft);
+    color: var(--color-ink-blue);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+.course-name {
+    color: var(--color-ink-strong);
+    font-size: clamp(19px, 1.4vw, 25px);
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+}
+.course-desc {
+    display: -webkit-box;
+    margin-top: 9px;
+    overflow: hidden;
+    color: var(--color-ink-muted);
+    font-size: 13px;
+    line-height: 1.7;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+.course-enter {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-end;
+    color: var(--color-brand);
+    font-size: 12px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 24px;
+    color: var(--color-ink-muted);
+    font-size: 13px;
+}
+.back-link:hover {
+    color: var(--color-ink);
+}
+.autonomous-card {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 18px;
+    border: 1px solid color-mix(in srgb, var(--color-brand) 26%, var(--color-line));
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--color-brand) 5%, var(--color-surface));
+    padding: 24px 26px;
+    text-align: left;
+    transition: border-color 160ms, background 160ms;
+}
+.autonomous-card:hover {
+    border-color: var(--color-brand);
+    background: color-mix(in srgb, var(--color-brand) 8%, var(--color-surface));
+}
+.autonomous-icon {
+    display: grid;
+    width: 54px;
+    height: 54px;
+    flex: none;
+    place-items: center;
+    border-radius: 14px;
+    background: var(--color-surface);
+    color: var(--color-brand);
+}
+.autonomous-card h2 {
+    color: var(--color-ink-strong);
+    font-size: 20px;
+    font-weight: 650;
+}
+.autonomous-card p {
+    margin-top: 4px;
+    color: var(--color-ink-muted);
+    font-size: 13px;
+}
+.autonomous-count {
+    color: var(--color-ink-muted);
+    font-size: 13px;
+    white-space: nowrap;
+}
+.chapter-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 34px 0 14px;
+}
+.chapter-head h2 {
+    color: var(--color-ink-strong);
+    font-size: 18px;
+    font-weight: 650;
+}
+.chapter-head span {
+    color: var(--color-ink-subtle);
+    font-size: 12px;
+}
+.chapter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 12px;
+}
+.chapter-card {
+    display: flex;
+    min-height: 112px;
+    flex-direction: column;
+    align-items: flex-start;
+    border: 1px solid var(--color-line);
+    border-radius: 13px;
+    background: var(--color-surface);
+    padding: 17px 18px;
+    text-align: left;
+    transition: border-color 150ms, background 150ms;
+}
+.chapter-card:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--color-brand) 45%, var(--color-line));
+    background: color-mix(in srgb, var(--color-brand) 3%, var(--color-surface));
+}
+.chapter-card.is-empty {
+    cursor: not-allowed;
+    opacity: 0.52;
+}
+.chapter-no {
+    color: var(--color-ink-subtle);
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+}
+.chapter-title {
+    display: -webkit-box;
+    margin-top: 5px;
+    overflow: hidden;
+    color: var(--color-ink-strong);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.45;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+.chapter-meta {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: auto;
+    padding-top: 10px;
+    color: var(--color-ink-muted);
+    font-size: 11px;
+}
+.empty-panel {
+    display: flex;
+    min-height: 300px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border: 1px dashed var(--color-line);
+    border-radius: 16px;
+    background: var(--color-surface);
+    padding: 30px;
+    text-align: center;
+}
+.empty-panel h2 {
+    color: var(--color-ink-strong);
+    font-size: 20px;
+    font-weight: 650;
+}
+.empty-panel p {
+    max-width: 460px;
+    color: var(--color-ink-muted);
+    font-size: 13px;
+    line-height: 1.7;
+}
+.session-stage {
+    padding-top: 0;
+}
+.session-head {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding-bottom: 14px;
+}
+.session-head .back-link {
+    margin-bottom: 0;
+    flex: none;
+}
+.session-crumb {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    overflow: hidden;
+    color: var(--color-ink);
+    font-size: 13px;
+    white-space: nowrap;
+}
+.session-crumb span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.session-progress-text {
+    margin-left: auto;
+    color: var(--color-ink-muted);
+    font-size: 13px;
+    white-space: nowrap;
+}
+.session-progress-text b {
+    color: var(--color-ink-strong);
+}
+.session-bar {
+    height: 4px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--color-surface-2);
+}
+.session-bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-brand);
+    transition: width 240ms ease;
+}
+.session-grid {
+    display: grid;
+    gap: 22px;
+    padding-top: 22px;
+}
+.question-card {
+    min-height: 620px;
+    border: 1px solid var(--color-line);
+    border-radius: 18px;
+    background: var(--color-surface);
+    padding: 32px clamp(24px, 4vw, 56px) 38px;
+}
+.question-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--color-ink-subtle);
+    font-size: 12px;
+}
+.type-pill {
+    border-radius: 999px;
+    background: var(--color-brand-soft);
+    padding: 4px 10px;
+    color: var(--color-ink-blue);
+    font-weight: 600;
+}
+.question-stem {
+    max-width: 1200px;
+    margin-top: 22px;
+    color: var(--color-ink-strong);
+    font-size: clamp(22px, 1.7vw, 34px);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.55;
+}
+.option-stack {
+    display: flex;
+    max-width: 1200px;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 30px;
+}
+.option-button {
+    display: flex;
+    width: 100%;
+    align-items: flex-start;
+    gap: 14px;
+    border: 1px solid var(--color-line);
+    border-radius: 11px;
+    background: var(--color-surface);
+    padding: 16px 18px;
+    color: var(--color-ink);
+    font-size: clamp(14px, 1.05vw, 18px);
+    line-height: 1.6;
+    text-align: left;
+    transition: border-color 140ms, background 140ms;
+}
+.option-button:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--color-brand) 45%, var(--color-line));
+    background: var(--color-brand-soft);
+}
+.option-button.is-selected {
+    border-color: var(--color-brand);
+    background: var(--color-brand-soft);
+}
+.option-button.is-correct {
+    border-color: #55a894;
+    background: #edf8f4;
+}
+.option-button.is-wrong {
+    border-color: #df7b61;
+    background: #fdf1ed;
+}
+.option-button.is-muted {
+    opacity: 0.55;
+}
+.option-badge {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    flex: none;
+    place-items: center;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.answer-input {
+    width: 100%;
+    max-width: 1200px;
+    margin-top: 30px;
+    border: 1px solid var(--color-line);
+    border-radius: 9px;
+    background: var(--color-reader);
+    padding: 14px 16px;
+    color: var(--color-ink);
+    font-size: 16px;
+    outline: none;
+}
+.answer-input:focus {
+    border-color: var(--color-brand);
+}
+.question-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 32px;
+}
+.primary-button,
+.secondary-button {
+    height: 44px;
+    padding: 0 22px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 600;
+}
+.primary-button {
+    background: var(--color-brand);
+    color: #fff;
+}
+.primary-button:hover:not(:disabled) {
+    opacity: 0.9;
+}
+.primary-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.42;
+}
+.secondary-button {
+    border: 1px solid var(--color-line);
+    color: var(--color-ink);
+}
+.secondary-button:hover:not(:disabled) {
+    background: var(--color-surface-2);
+}
+.skip-link {
+    color: var(--color-ink-muted);
+    font-size: 13px;
+}
+.skip-link:hover {
+    color: var(--color-ink);
+}
+.grade-box,
+.reveal-box {
+    max-width: 1200px;
+    margin-top: 20px;
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    background: var(--color-surface-2);
+    padding: 16px;
+    color: var(--color-ink-muted);
+    font-size: 14px;
+    line-height: 1.7;
+}
+.grade-box b {
+    color: var(--color-ink-strong);
+    font-size: 20px;
+}
+.reveal-box > div + div {
+    margin-top: 8px;
+}
+.reveal-box span {
+    margin-right: 10px;
+    color: var(--color-ink-subtle);
+    font-size: 12px;
+}
+.result-box {
+    max-width: 1200px;
+    margin-top: 24px;
+    border: 1px solid var(--color-line);
+    border-radius: 11px;
+    padding: 18px;
+    font-size: 15px;
+    line-height: 1.7;
+}
+.result-box b {
+    font-size: 17px;
+}
+.result-box p {
+    margin-top: 4px;
+}
+.result-box.is-ok {
+    border-color: #8cc9b8;
+    background: #edf8f4;
+}
+.result-box.is-part {
+    border-color: #e6c47a;
+    background: #fdf8eb;
+}
+.result-box.is-bad {
+    border-color: #e2a18e;
+    background: #fdf1ed;
+}
+.session-aside {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.aside-card {
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    background: var(--color-surface);
+    padding: 20px;
+}
+.aside-label {
+    color: var(--color-ink-subtle);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+}
+.aside-progress {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    margin-top: 10px;
+}
+.aside-progress b {
+    color: var(--color-ink-strong);
+    font-size: 38px;
+    font-weight: 650;
+    line-height: 1;
+}
+.aside-progress span {
+    color: var(--color-ink-muted);
+    font-size: 14px;
+}
+.aside-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 20px;
+    border-top: 1px solid var(--color-line-soft);
+    padding-top: 14px;
+}
+.aside-stats div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.aside-stats b {
+    color: var(--color-ink-strong);
+    font-size: 18px;
+}
+.aside-stats span {
+    color: var(--color-ink-muted);
+    font-size: 10px;
+}
+.aside-course {
+    margin-top: 10px;
+    color: var(--color-ink-strong);
+    font-size: 15px;
+    font-weight: 600;
+}
+.aside-muted {
+    margin-top: 3px;
+    color: var(--color-ink-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+.aside-mode {
+    margin-top: 12px;
+    color: var(--color-brand);
+    font-size: 12px;
+    font-weight: 600;
+}
+.question-loading {
+    margin-top: 22px;
+    border: 1px solid var(--color-line);
+    border-radius: 18px;
+    background: var(--color-surface);
+    padding: 44px;
+}
+.finished-card {
+    display: flex;
+    min-height: 500px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin-top: 22px;
+    border: 1px solid var(--color-line);
+    border-radius: 18px;
+    background: var(--color-surface);
+    padding: 40px;
+    text-align: center;
+}
+.finished-kicker {
+    color: var(--color-brand);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+}
+.finished-card h1 {
+    margin-top: 10px;
+    color: var(--color-ink-strong);
+    font-size: 36px;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+}
+.finished-card p {
+    margin-top: 10px;
+    color: var(--color-ink-muted);
+    font-size: 15px;
+}
+.finished-card b {
+    color: var(--color-ink-strong);
+}
+.finished-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 28px;
+}
+@media (min-width: 1180px) {
+    .session-grid {
+        grid-template-columns: minmax(0, 1fr) 300px;
+        align-items: start;
+    }
+    .session-aside {
+        position: sticky;
+        top: 0;
+    }
+}
+@media (max-width: 720px) {
+    .stage {
+        padding-left: 0;
+        padding-right: 0;
+    }
+    .course-card {
+        min-height: 0;
+        flex-wrap: wrap;
+        padding: 20px;
+    }
+    .course-enter {
+        margin-left: 68px;
+    }
+    .autonomous-count {
+        display: none;
+    }
+    .session-head {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .session-crumb {
+        order: 3;
+        width: 100%;
+    }
+    .session-progress-text {
+        margin-left: auto;
+    }
+    .question-card {
+        min-height: 0;
+        padding: 22px 18px 26px;
+    }
+    .question-stem {
+        margin-top: 16px;
+    }
+    .session-aside {
+        order: -1;
+    }
+}
 .question-swap-enter-active {
-    transition: opacity 200ms ease-out, transform 200ms cubic-bezier(0.32, 0.72, 0, 1);
+    transition: opacity 180ms ease-out, transform 180ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 .question-swap-leave-active {
     transition: opacity 120ms ease-in;
