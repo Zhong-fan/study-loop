@@ -92,9 +92,12 @@ export const generateQuestions = (courseId: number, limit = 2) =>
 export const createQuestion = (data: object) => http.post<number>('/questions', data);
 
 export const getQuestion = (id: number) => http.get<Question>(`/questions/${id}`);
-export const getWrongQuestions = (courseId?: number | null) => {
-    const query = courseId ? `?courseId=${courseId}` : '';
-    return http.get<Question[]>(`/questions/wrong-book${query}`);
+export const getWrongQuestions = (courseId?: number | null, chapterId?: number | null, date?: string | null) => {
+    const query = new URLSearchParams();
+    if (courseId) query.set('courseId', String(courseId));
+    if (chapterId) query.set('chapterId', String(chapterId));
+    if (date) query.set('date', date);
+    return http.get<Question[]>(`/questions/wrong-book${query.toString() ? `?${query}` : ''}`);
 };
 
 export const reviewQuestion = (id: number, status: 'ACCEPTED' | 'REJECTED' | 'PENDING') =>

@@ -144,9 +144,9 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
-    public List<QuestionVO> wrongBook(Long courseId) {
+    public List<QuestionVO> wrongBook(Long courseId, Long chapterId, java.time.LocalDate date) {
         List<QuestionVO> result = new ArrayList<>();
-        for (Question question : questionMapper.selectWrongBook(UserContext.requireUserId(), courseId)) {
+        for (Question question : questionMapper.selectWrongBook(UserContext.requireUserId(), courseId, chapterId, date)) {
             result.add(toVO(question));
         }
         return result;

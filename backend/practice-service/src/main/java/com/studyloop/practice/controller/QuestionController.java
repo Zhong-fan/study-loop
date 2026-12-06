@@ -177,8 +177,13 @@ public class QuestionController {
 
     @Operation(summary = "错题本（最后一次作答未满分的题）")
     @GetMapping("/wrong-book")
-    public Result<java.util.List<QuestionVO>> wrongBook(@RequestParam(required = false) Long courseId) {
-        return Result.ok(questionService.wrongBook(courseId));
+    public Result<java.util.List<QuestionVO>> wrongBook(
+            @RequestParam(required = false) Long courseId,
+            @RequestParam(required = false) Long chapterId,
+            @RequestParam(required = false)
+            @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE)
+            java.time.LocalDate date) {
+        return Result.ok(questionService.wrongBook(courseId, chapterId, date));
     }
 
     @Operation(summary = "题目详情（含答案与解析）")

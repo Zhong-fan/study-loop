@@ -26,5 +26,5 @@ public interface QuestionService {
     PageResult<QuestionVO> page(long page, long size, Long courseId, String type, Integer status);
 
     /** 错题本：最后一次作答未满分的题 */
-    java.util.List<QuestionVO> wrongBook(Long courseId);
+    java.util.List<QuestionVO> wrongBook(Long courseId, Long chapterId, java.time.LocalDate date);
 }
