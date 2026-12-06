@@ -6,6 +6,7 @@ import router from './router';
 import 'element-plus/dist/index.css';
 import './assets/css/quizzy.css';
 import './assets/css/legacy.css';
+import './assets/css/accessibility.css';
 
 const app = createApp(App);
 app.use(createPinia());

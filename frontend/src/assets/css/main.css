@@ -3,11 +3,10 @@
 * {
     margin: 0;
     padding: 0;
-    outline: 0 !important;
 }
 
 body {
-    font-family: var(--sl-font-body);
+    font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
 }
 
 a {
@@ -23,8 +22,30 @@ i {
     display: none !important;
 }
 
+/* 键盘焦点必须可见：不要再用 outline: 0 全局重置掉 */
+:focus-visible {
+    outline: 2px solid var(--color-brand, #4c6ef5) !important;
+    outline-offset: 2px !important;
+}
+
+/* 有信息量的小字统一走 muted，subtle 只留给装饰/大字 */
+.app-ui .text-ink-subtle {
+    color: var(--color-ink-muted) !important;
+}
+
 .flex-center {
     display: flex;
     justify-content: center;
     align-items: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }
