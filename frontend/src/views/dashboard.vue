@@ -5,7 +5,8 @@
             <h1 class="text-2xl font-semibold tracking-tight text-ink-strong">首页</h1>
         </div>
 
-        <StudyCalendar :course-id="courseId" class="flex-1" />
+        <MaterialUploadPanel :courses="courses" :course-id="courseId" class="mb-4" />
+        <StudyCalendar :course-id="courseId" class="mt-4" />
 
     </div>
 </template>
@@ -16,6 +17,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { getCourses } from '@/api';
 import StudyCalendar from '@/components/study-calendar.vue';
+import MaterialUploadPanel from '@/components/material-upload-panel.vue';
 
 const route = useRoute();
 const loading = ref(true);
