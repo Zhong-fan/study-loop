@@ -59,9 +59,10 @@
         <!-- 主列 -->
         <div class="flex min-w-0 flex-1 flex-col">
             <header class="flex h-16 shrink-0 items-center justify-between border-b border-line bg-surface px-5 md:px-7">
-                <div class="flex items-center gap-2.5">
+                <div class="flex min-w-0 items-center gap-2.5">
                     <span class="text-base font-semibold tracking-tight text-brand md:hidden">CMMR</span>
-                    <span class="hidden text-base font-medium text-ink md:block">{{ pageTitle }}</span>
+                    <div id="page-title-slot" class="flex min-w-0 items-center"></div>
+                    <span v-if="route.path !== '/practice'" class="hidden text-base font-medium text-ink md:block">{{ pageTitle }}</span>
                 </div>
                 <div class="flex items-center gap-2">
                     <div class="relative">
