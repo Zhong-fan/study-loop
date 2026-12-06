@@ -1,74 +1,86 @@
 <template>
-    <div class="mx-auto max-w-6xl">
+    <div class="w-full">
         <LoadError v-if="loadError" :message="loadError" @retry="load" />
-        <div class="mb-4 flex flex-wrap items-center gap-2">
-            <h1 class="mr-auto text-base font-semibold text-ink-strong">题库</h1>
-            <el-select v-model="filter.courseId" placeholder="全部课程" clearable style="width: 150px">
+
+        <header class="mb-5 flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <h1 class="text-3xl font-semibold tracking-tight text-ink-strong">题库</h1>
+                <p class="mt-2 text-sm text-ink-muted">
+                    共 {{ total }} 题 · 当前：{{ activeFilterText }}
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <el-button size="large" @click="openImport">导入</el-button>
+                <el-button size="large" @click="exportAll">导出</el-button>
+                <el-button size="large" :loading="generating" @click="generate">AI 生成</el-button>
+                <el-button size="large" type="primary" @click="openCreate()">新建题目</el-button>
+            </div>
+        </header>
+
+        <section class="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-4">
+            <el-select v-model="filter.courseId" placeholder="全部课程" clearable size="large" style="width: 240px">
                 <el-option v-for="c in courses" :key="c.id" :label="c.name" :value="c.id" />
             </el-select>
-            <el-select v-model="filter.type" placeholder="全部题型" clearable style="width: 120px">
+            <el-select v-model="filter.type" placeholder="全部题型" clearable size="large" style="width: 160px">
                 <el-option v-for="t in types" :key="t.value" :label="t.label" :value="t.value" />
             </el-select>
-            <el-button @click="load">查询</el-button>
-            <el-button @click="openImport">导入</el-button>
-            <el-button @click="exportAll">导出</el-button>
-            <el-button :loading="generating" @click="generate">AI 生成</el-button>
-            <el-button type="primary" @click="openCreate()">新建题目</el-button>
-        </div>
+            <el-button size="large" @click="load">查询</el-button>
+            <span class="ml-auto text-sm text-ink-muted">第 {{ page }} 页 · 每页 {{ size }} 题</span>
+        </section>
 
-        <div class="overflow-hidden rounded-xl border border-line bg-surface">
+        <div class="overflow-hidden rounded-2xl border border-line bg-surface">
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[680px] text-sm">
-                    <thead class="bg-surface-2 text-xs text-ink-muted">
+                <table class="w-full min-w-[1180px] text-base">
+                    <thead class="bg-surface-2 text-sm text-ink-muted">
                         <tr>
-                            <th class="px-4 py-2.5 text-left font-medium">题干</th>
-                            <th class="w-20 px-3 py-2.5 text-left font-medium">题型</th>
-                            <th class="w-28 px-3 py-2.5 text-left font-medium">来源</th>
-                            <th class="w-16 px-3 py-2.5 text-left font-medium">难度</th>
-                            <th class="w-40 px-3 py-2.5 text-left font-medium">创建时间</th>
-                            <th class="w-24 px-3 py-2.5 font-medium">认知</th>
-                            <th class="w-24 px-3 py-2.5 font-medium">审核</th>
-                            <th class="w-40 px-3 py-2.5 text-right font-medium">操作</th>
+                            <th class="min-w-[420px] px-5 py-4 text-left font-medium">题干</th>
+                            <th class="w-24 px-4 py-4 text-left font-medium">题型</th>
+                            <th class="w-32 px-4 py-4 text-left font-medium">来源</th>
+                            <th class="w-20 px-4 py-4 text-left font-medium">难度</th>
+                            <th class="w-44 px-4 py-4 text-left font-medium">创建时间</th>
+                            <th class="w-28 px-4 py-4 font-medium">认知</th>
+                            <th class="w-28 px-4 py-4 font-medium">审核</th>
+                            <th class="w-48 px-5 py-4 text-right font-medium">操作</th>
                         </tr>
                     </thead>
                     <transition-group name="row-move" tag="tbody">
-                        <tr v-for="row in rows" :key="row.id" class="border-t border-line-soft">
-                            <td class="max-w-[360px] truncate px-4 py-3 text-ink">{{ row.stem }}</td>
-                            <td class="px-3 py-3">
-                                <span class="rounded-full bg-brand-soft px-2 py-0.5 text-xs text-ink-blue">{{ typeText(row.type) }}</span>
+                        <tr v-for="row in rows" :key="row.id" class="border-t border-line-soft transition-colors hover:bg-surface-2/60">
+                            <td class="max-w-[720px] whitespace-normal px-5 py-5 text-base leading-7 text-ink">{{ row.stem }}</td>
+                            <td class="px-4 py-5">
+                                <span class="rounded-full bg-brand-soft px-3 py-1 text-sm text-ink-blue">{{ typeText(row.type) }}</span>
                             </td>
-                            <td class="px-3 py-3 text-xs text-ink-muted">
+                            <td class="px-4 py-5 text-sm text-ink-muted">
                                 <SourceTag :type="row.materialId ? 'PPT' : 'MANUAL'" />
                             </td>
-                            <td class="px-3 py-3 text-xs text-ink-muted">{{ row.difficulty }}</td>
-                            <td class="px-3 py-3 text-xs text-ink-muted">{{ row.createdAt }}</td>
-                            <td class="px-3 py-3 text-xs text-ink-muted">
-                                <span class="rounded-full bg-surface-2 px-2 py-0.5">{{ bloomText(row.bloom) }}</span>
+                            <td class="px-4 py-5 text-sm text-ink-muted">{{ row.difficulty }}</td>
+                            <td class="px-4 py-5 text-sm text-ink-muted">{{ row.createdAt }}</td>
+                            <td class="px-4 py-5 text-sm text-ink-muted">
+                                <span class="rounded-full bg-surface-2 px-3 py-1">{{ bloomText(row.bloom) }}</span>
                             </td>
-                            <td class="px-3 py-3">
-                                <span class="rounded-full px-2 py-0.5 text-xs" :class="row.reviewStatus === 'PENDING' ? 'bg-warn-soft text-warn' : row.reviewStatus === 'REJECTED' ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-ok'">
+                            <td class="px-4 py-5">
+                                <span class="rounded-full px-3 py-1 text-sm" :class="row.reviewStatus === 'PENDING' ? 'bg-warn-soft text-warn' : row.reviewStatus === 'REJECTED' ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-ok'">
                                     {{ reviewText(row.reviewStatus) }}
                                 </span>
                             </td>
-                            <td class="px-3 py-3 text-right">
+                            <td class="px-5 py-5 text-right">
                                 <button
                                     v-if="['SHORT', 'COMPOSITE', 'SUBJECTIVE'].includes(row.type)"
                                     type="button"
-                                    class="mr-2 text-xs text-warn hover:underline"
+                                    class="mr-3 whitespace-nowrap text-sm text-warn hover:underline"
                                     @click="openGrade(row)"
                                 >
                                     AI 判分
                                 </button>
                                 <template v-if="row.reviewStatus === 'PENDING'">
-                                    <button type="button" class="mr-2 text-xs text-ok hover:underline" @click="review(row, 'ACCEPTED')">通过</button>
-                                    <button type="button" class="mr-2 text-xs text-danger hover:underline" @click="review(row, 'REJECTED')">拒绝</button>
+                                    <button type="button" class="mr-3 whitespace-nowrap text-sm text-ok hover:underline" @click="review(row, 'ACCEPTED')">通过</button>
+                                    <button type="button" class="mr-3 whitespace-nowrap text-sm text-danger hover:underline" @click="review(row, 'REJECTED')">拒绝</button>
                                 </template>
-                                <button type="button" class="mr-2 text-xs text-brand hover:underline" @click="openEdit(row)">编辑</button>
-                                <button type="button" class="text-xs text-danger hover:underline" @click="remove(row)">删除</button>
+                                <button type="button" class="mr-3 whitespace-nowrap text-sm text-brand hover:underline" @click="openEdit(row)">编辑</button>
+                                <button type="button" class="whitespace-nowrap text-sm text-danger hover:underline" @click="remove(row)">删除</button>
                             </td>
                         </tr>
                         <tr v-if="!rows.length" key="empty">
-                            <td colspan="8" class="px-4 py-12 text-center text-sm text-ink-muted">
+                            <td colspan="8" class="px-4 py-16 text-center text-base text-ink-muted">
                                 <p>题库还是空的</p>
                                 <div class="mt-3 flex justify-center gap-2">
                                     <button type="button" class="rounded-md bg-brand px-3 py-1.5 text-xs text-white" @click="openCreate()">新建题目</button>
@@ -79,12 +91,12 @@
                     </transition-group>
                 </table>
             </div>
-            <div class="flex items-center justify-between border-t border-line px-4 py-3 text-xs text-ink-muted">
+            <div class="flex items-center justify-between border-t border-line px-5 py-4 text-sm text-ink-muted">
                 <span>共 {{ total }} 题</span>
                 <div class="flex items-center gap-2">
                     <button
                         type="button"
-                        class="rounded-md border border-line px-2.5 py-1 disabled:opacity-40"
+                        class="rounded-md border border-line px-4 py-2 disabled:opacity-40"
                         :disabled="page <= 1"
                         @click="onPageChange(page - 1)"
                     >
@@ -93,7 +105,7 @@
                     <span>{{ page }}</span>
                     <button
                         type="button"
-                        class="rounded-md border border-line px-2.5 py-1 disabled:opacity-40"
+                        class="rounded-md border border-line px-4 py-2 disabled:opacity-40"
                         :disabled="page * size >= total"
                         @click="onPageChange(page + 1)"
                     >
@@ -104,7 +116,7 @@
         </div>
 
 
-        <el-dialog v-model="formVisible" :title="form.id ? '编辑题目' : '新建题目'" width="620px">
+        <el-dialog v-model="formVisible" :title="form.id ? '编辑题目' : '新建题目'" width="760px">
             <el-form :model="form" label-width="80px">
                 <el-form-item label="课程" required>
                     <el-select
@@ -191,7 +203,7 @@
             </template>
         </el-dialog>
 
-        <el-dialog v-model="gradeVisible" title="AI 判分（按评分点）" width="680px">
+        <el-dialog v-model="gradeVisible" title="AI 判分（按评分点）" width="800px">
             <p class="grade-stem">{{ gradeQuestion?.stem }}</p>
             <el-input
                 v-model="gradeAnswer"
@@ -307,6 +319,12 @@ const page = ref(1);
 const size = ref(10);
 
 const filter = reactive<any>({ courseId: null, type: null });
+
+const activeFilterText = computed(() => {
+    const course = courses.value.find((c: any) => c.id === filter.courseId)?.name;
+    const type = types.find((t: any) => t.value === filter.type)?.label;
+    return [course, type].filter(Boolean).join(' · ') || '全部题目';
+});
 
 const importVisible = ref(false);
 const importCourseId = ref<number | null>(null);
