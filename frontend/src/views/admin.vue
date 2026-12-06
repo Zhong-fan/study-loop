@@ -2,7 +2,7 @@
     <div class="space-y-4">
         <section v-if="isAdmin" class="rounded-xl border border-line bg-surface">
             <header class="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-4 py-3">
-                <h1 class="text-sm font-medium text-ink">AI 配置</h1>
+                <h1 class="text-lg font-semibold text-ink-strong">AI 配置</h1>
                 <span class="text-xs text-ink-muted">来源：{{ ai.source || '—' }}</span>
             </header>
 

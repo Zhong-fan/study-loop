@@ -1,27 +1,27 @@
 <template>
-    <div class="tools mx-auto max-w-4xl">
+    <div class="tools w-full">
         <header class="mb-5">
-            <h1 class="text-2xl font-semibold tracking-tight text-ink-strong">工具与资料</h1>
+            <h1 class="text-3xl font-semibold tracking-tight text-ink-strong">工具与资料</h1>
         </header>
 
         <section v-for="group in groups" :key="group.title" class="mb-6">
-            <div class="mb-2 flex items-center justify-between text-xs text-ink-muted">
+            <div class="mb-3 flex items-center justify-between text-sm text-ink-muted">
                 <span>{{ group.title }}</span>
                 <span>{{ group.items.length }}</span>
             </div>
 
-            <div class="grid gap-2 sm:grid-cols-2">
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 <button
                     v-for="item in group.items"
                     :key="item.path"
                     type="button"
-                    class="row flex items-center gap-3 rounded-lg border border-line bg-surface p-4 text-left transition-colors hover:border-brand hover:bg-surface-2"
+                    class="row flex min-h-24 items-center gap-4 rounded-xl border border-line bg-surface p-6 text-left transition-colors hover:border-brand hover:bg-surface-2"
                     @click="router.push(item.path)"
                 >
-                    <span class="text-xs text-ink-subtle">{{ item.no }}</span>
+                    <span class="text-sm text-ink-subtle">{{ item.no }}</span>
                     <span class="min-w-0 flex-1">
-                        <b class="block text-sm font-medium text-ink">{{ item.title }}</b>
-                        <em class="mt-0.5 block truncate text-xs not-italic text-ink-muted">{{ item.desc }}</em>
+                        <b class="block text-lg font-medium text-ink">{{ item.title }}</b>
+                        <em class="mt-1 block truncate text-sm not-italic text-ink-muted">{{ item.desc }}</em>
                     </span>
                     <span class="text-ink-muted" aria-hidden="true">→</span>
                 </button>

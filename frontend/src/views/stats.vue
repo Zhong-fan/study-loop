@@ -1,14 +1,14 @@
 <template>
-    <div class="mx-auto max-w-6xl">
+    <div class="w-full">
         <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight text-ink-strong">统计</h1>
-                <p class="mt-1 text-xs text-ink-muted">按课程查看趋势、覆盖率和不熟知识点</p>
+                <h1 class="text-3xl font-semibold tracking-tight text-ink-strong">统计</h1>
+                <p class="mt-2 text-sm text-ink-muted">按课程查看趋势、覆盖率和不熟知识点</p>
             </div>
             <select
                 v-model.number="courseId"
                 aria-label="选择统计课程"
-                class="h-9 min-w-48 rounded-md border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
+                class="h-10 min-w-56 rounded-md border border-line bg-surface px-3 text-base text-ink outline-none focus:border-brand"
                 @change="reload"
             >
                 <option v-for="c in courses" :key="c.id" :value="c.id">{{ c.name }}</option>
@@ -22,22 +22,22 @@
 
         <template v-else>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div v-for="(item, index) in statCards" :key="item.label" class="rounded-xl border border-line bg-surface p-4" :style="{ viewTransitionName: ['stat-total', 'stat-due', 'stat-mastered', 'stat-streak'][index] }">
-                    <div class="flex items-center gap-2 text-xs text-ink-muted">
+                <div v-for="(item, index) in statCards" :key="item.label" class="rounded-2xl border border-line bg-surface p-5" :style="{ viewTransitionName: ['stat-total', 'stat-due', 'stat-mastered', 'stat-streak'][index] }">
+                    <div class="flex items-center gap-2 text-sm text-ink-muted">
                         <span class="size-1.5 rounded-full" :style="{ background: item.color }"></span>
                         <span>{{ item.label }}</span>
                     </div>
-                    <div class="mt-3 text-2xl font-semibold text-ink-strong">
-                        {{ item.value }}<span class="ml-1 text-xs font-normal text-ink-muted">{{ item.unit }}</span>
+                    <div class="mt-3 text-3xl font-semibold text-ink-strong">
+                        {{ item.value }}<span class="ml-1 text-sm font-normal text-ink-muted">{{ item.unit }}</span>
                     </div>
                 </div>
             </div>
 
             <div class="mt-4 grid gap-4 lg:grid-cols-12">
-                <section class="rounded-xl border border-line bg-surface p-4 lg:col-span-5">
+                <section class="rounded-2xl border border-line bg-surface p-6 lg:col-span-5">
                     <div class="mb-3 flex items-center justify-between gap-2">
-                        <h2 class="text-sm font-medium text-ink">知识点覆盖率</h2>
-                        <span class="text-xs text-ink-muted">{{ courses.find((c: any) => c.id === courseId)?.name || '课程' }}</span>
+                        <h2 class="text-base font-medium text-ink">知识点覆盖率</h2>
+                        <span class="text-sm text-ink-muted">{{ courses.find((c: any) => c.id === courseId)?.name || '课程' }}</span>
                     </div>
                     <div class="flex items-center gap-4">
                         <div class="min-w-0 flex-1">
@@ -48,7 +48,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="w-36 shrink-0 space-y-2 text-xs">
+                        <div class="w-44 shrink-0 space-y-2.5 text-sm">
                             <div class="flex items-center gap-2">
                                 <span class="size-2 rounded-full bg-[#4c6ef5]"></span><span class="flex-1">已掌握</span><b>{{ coverage.mastered }}</b>
                             </div>
@@ -64,53 +64,53 @@
                             </div>
                         </div>
                     </div>
-                    <p class="mt-3 text-xs text-ink-muted">练过至少 2 次、正确率 80% 以上才算掌握。</p>
+                    <p class="mt-3 text-sm text-ink-muted">练过至少 2 次、正确率 80% 以上才算掌握。</p>
                 </section>
 
-                <section class="rounded-xl border border-line bg-surface p-4 lg:col-span-7">
+                <section class="rounded-2xl border border-line bg-surface p-6 lg:col-span-7">
                     <div class="mb-3 flex items-center gap-3">
                         <h2 class="mr-auto text-sm font-medium text-ink">最近 14 天趋势</h2>
-                        <span class="flex items-center gap-1 text-xs text-ink-muted"><span class="size-2 rounded-sm bg-[#dbe4ff]"></span>复习次数</span>
-                        <span class="flex items-center gap-1 text-xs text-ink-muted"><span class="size-2 rounded-full bg-[#4c6ef5]"></span>正确率</span>
+                        <span class="flex items-center gap-1 text-sm text-ink-muted"><span class="size-2 rounded-sm bg-[#dbe4ff]"></span>复习次数</span>
+                        <span class="flex items-center gap-1 text-sm text-ink-muted"><span class="size-2 rounded-full bg-[#4c6ef5]"></span>正确率</span>
                     </div>
-                    <base-chart :option="trendOption" height="240px" />
+                    <base-chart :option="trendOption" height="300px" />
                 </section>
             </div>
 
-            <section class="mt-4 rounded-xl border border-line bg-surface p-4">
+            <section class="mt-4 rounded-2xl border border-line bg-surface p-6">
                 <div class="mb-3 flex items-center justify-between">
-                    <h2 class="text-sm font-medium text-ink">还不熟的知识点</h2>
-                    <span v-if="weakKnowledge.length" class="text-xs text-warn">{{ weakKnowledge.length }} 个</span>
+                    <h2 class="text-base font-medium text-ink">还不熟的知识点</h2>
+                    <span v-if="weakKnowledge.length" class="text-sm text-warn">{{ weakKnowledge.length }} 个</span>
                 </div>
                 <div v-if="weakKnowledge.length === 0" class="py-10 text-center text-sm text-ink-muted">
                     暂时没有不熟的知识点。
                 </div>
                 <base-chart v-else :option="weakOption" :height="weakHeight" />
                 <div v-if="weakRows.length" class="mt-3 divide-y divide-line-soft border-t border-line-soft">
-                    <div v-for="item in weakRows" :key="item.knowledgeId" class="flex items-center gap-3 py-2 text-sm">
+                    <div v-for="item in weakRows" :key="item.knowledgeId" class="flex items-center gap-3 py-3 text-base">
                         <span class="min-w-0 flex-1 truncate text-ink">{{ item.name }}</span>
-                        <span class="text-xs text-ink-muted">正确率 {{ percent(item.accuracy) }}</span>
-                        <span class="text-xs text-ink-subtle">复习 {{ item.totalCount }} 次</span>
-                        <button type="button" class="text-xs text-danger hover:underline" @click="resetWeak(item)">重置</button>
+                        <span class="text-sm text-ink-muted">正确率 {{ percent(item.accuracy) }}</span>
+                        <span class="text-sm text-ink-subtle">复习 {{ item.totalCount }} 次</span>
+                        <button type="button" class="text-sm text-danger hover:underline" @click="resetWeak(item)">重置</button>
                     </div>
                 </div>
             </section>
 
             <section v-if="transferList.length" class="mt-4 rounded-xl border border-line bg-surface p-4">
                 <div class="mb-3 flex items-center justify-between">
-                    <h2 class="text-sm font-medium text-ink">记住了，但不会用</h2>
-                    <span class="text-xs text-warn">{{ transferList.length }} 个</span>
+                    <h2 class="text-base font-medium text-ink">记住了，但不会用</h2>
+                    <span class="text-sm text-warn">{{ transferList.length }} 个</span>
                 </div>
                 <div class="space-y-2">
                     <div v-for="item in transferRows" :key="item.knowledgeId" class="flex flex-wrap items-center gap-3 text-sm">
                         <b class="text-ink">{{ item.name }}</b>
-                        <span class="text-xs text-ink-muted">
+                        <span class="text-sm text-ink-muted">
                             单点 {{ percent(item.surfaceAccuracy) }} · 综合 {{ percent(item.deepAccuracy) }}
                         </span>
-                        <span class="rounded-full bg-warn-soft px-2 py-0.5 text-xs text-warn">换个问法就不会</span>
+                        <span class="rounded-full bg-warn-soft px-2 py-0.5 text-sm text-warn">换个问法就不会</span>
                     </div>
                 </div>
-                <p class="mt-3 text-xs text-ink-muted">这类知识点不会拉长复习间隔，下次优先给综合题。</p>
+                <p class="mt-3 text-sm text-ink-muted">这类知识点不会拉长复习间隔，下次优先给综合题。</p>
             </section>
         </template>
     </div>

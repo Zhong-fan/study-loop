@@ -1,8 +1,8 @@
 <template>
-    <div class="mx-auto max-w-5xl">
+    <div class="w-full">
         <LoadError v-if="loadError" :message="loadError" @retry="load" />
         <div class="mb-4 flex flex-wrap items-center gap-2">
-            <h1 class="mr-auto text-base font-semibold text-ink-strong">课程与资料</h1>
+            <h1 class="mr-auto text-2xl font-semibold tracking-tight text-ink-strong">课程与资料</h1>
             <input
                 v-model="keyword"
                 placeholder="按名称搜索"
@@ -19,7 +19,7 @@
 
         <div class="overflow-hidden rounded-xl border border-line bg-surface">
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[640px] text-sm">
+                <table class="w-full min-w-[760px] text-base">
                     <thead class="bg-surface-2 text-xs text-ink-muted">
                         <tr>
                             <th class="w-52 px-4 py-2.5 text-left font-medium">课程</th>
