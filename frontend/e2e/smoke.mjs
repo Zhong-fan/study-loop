@@ -129,7 +129,12 @@ async function main() {
     await step('导航到做题页', async () => {
         await page.locator('aside nav a', { hasText: '做题' }).click();
         await page.waitForURL('**/#/practice');
-        await expectVisible(page.locator('.practice'));
+        await expectVisible(page.getByRole('heading', { name: '从哪门课开始？' }));
+        await page.locator('.course-card').first().waitFor({ state: 'visible', timeout: 10000 });
+        assert.ok((await page.locator('.course-card').count()) >= 1, '做题页应先显示课程');
+        await page.locator('.course-card').first().click();
+        await expectVisible(page.locator('.autonomous-card'));
+        await expectVisible(page.getByText('按章节练习'));
     });
 
     await step('返回首页', async () => {
