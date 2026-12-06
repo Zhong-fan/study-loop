@@ -12,10 +12,56 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
+  # ---------------------------------------------------------------- 变更分类
+  # docs-only 改动不跑重 job；这里始终给 required check 一个结论。
+  changes:
+    name: classify · changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Classify changed files
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            base="${{ github.event.pull_request.base.sha }}"
+            head="${{ github.event.pull_request.head.sha }}"
+          else
+            base="${{ github.event.before }}"
+            head="${{ github.sha }}"
+          fi
+          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags --depth=1 origin "$base" "$head" 2>/dev/null || true
+          merge_base="$(git merge-base "$base" "$head" 2>/dev/null || echo "$base")"
+          if ! git diff --name-only "$merge_base" "$head" > /tmp/changed.txt; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if grep -vE '^(docs/|notes/|.*\.md$|\.github/ISSUE_TEMPLATE/)' /tmp/changed.txt | grep -q .; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # ---------------------------------------------------------------- 编译
   backend:
     name: build · backend
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -37,19 +83,22 @@ jobs:
       - name: Build & test
         run: mvn -B -ntp -f backend/pom.xml install
 
-      - name: Upload jars
-        if: success()
+      - name: Upload test reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: backend-jars
-          path: backend/*/target/*.jar
+          name: backend-test-reports
+          path: backend/**/target/surefire-reports/
           retention-days: 7
+          if-no-files-found: ignore
 
   # ---------------------------------------------------------------- 约定检查
   # 这几条是团队约定，写进 CI 比写在文档里管用：
   # 文档没人看，CI 红了所有人都得改。
   conventions:
     name: guard · 约定检查
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -110,6 +159,8 @@ jobs:
   # ---------------------------------------------------------------- 前端
   frontend:
     name: build · frontend
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -125,13 +176,15 @@ jobs:
         working-directory: frontend
         run: npm ci --no-audit --no-fund
 
-      - name: Type check
+      - name: Type check & build
         working-directory: frontend
-        run: npx vue-tsc --noEmit
+        run: npm run build
 
   # ---------------------------------------------------------------- 部署文件
   compose:
     name: check · docker-compose
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -145,7 +198,8 @@ jobs:
     name: integration · permission-matrix
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: backend
+    needs: [changes, backend]
+    if: needs.changes.outputs.code == 'true'
     steps:
       - uses: actions/checkout@v4
 
@@ -163,21 +217,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Start middleware
         run: |
-          docker compose -f backend/deploy/docker-compose.yml up -d mysql nacos redis
-          for i in $(seq 1 60); do
-            docker exec study-loop-mysql mysqladmin ping -uroot -proot123456 --silent >/dev/null 2>&1 && break
-            sleep 2
-          done
-          for i in $(seq 1 60); do
-            curl -fsS http://127.0.0.1:8848/nacos/ >/dev/null 2>&1 && break
-            sleep 2
-          done
-          docker exec study-loop-mysql mysqladmin ping -uroot -proot123456 --silent
-          curl -fsS http://127.0.0.1:8848/nacos/ >/dev/null
-          # ping 只说明 mysqld 已启动，init 脚本可能还在跑；等核心表出现
+          docker compose -f backend/deploy/docker-compose.yml up -d --wait --wait-timeout 300 mysql nacos redis
+          # schema init 比容器健康检查晚完成
           for i in $(seq 1 60); do
             docker exec study-loop-mysql mysql -uroot -proot123456 -N -e \
               "SELECT COUNT(*) FROM study_auth.sys_user" >/dev/null 2>&1 && break
@@ -218,7 +264,9 @@ jobs:
           done
           # 端口通不代表 AdminInitializer 已完成；等 admin 能登录再跑权限矩阵
           for i in $(seq 1 60); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:10080/api/auth/login               -H 'Content-Type: application/json'               -d '{"username":"admin","password":"CiAdmin12345"}')
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:10080/api/auth/login \
+              -H 'Content-Type: application/json' \
+              -d '{"username":"admin","password":"CiAdmin12345"}')
             [ "$code" = "200" ] && break
             sleep 2
           done
@@ -229,13 +277,31 @@ jobs:
           ADMIN_PASSWORD: CiAdmin12345
         run: node scripts/permission-matrix.mjs
 
+      - name: Install frontend deps
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+
+      - name: Install Playwright system deps
+        working-directory: frontend
+        run: npx playwright install-deps chromium
+
+      - name: Install Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        working-directory: frontend
+        run: npx playwright install chromium
+
       - name: Frontend E2E
         working-directory: frontend
         env:
           E2E_ADMIN_PASSWORD: CiAdmin12345
         run: |
-          npm ci --no-audit --no-fund
-          npx playwright install --with-deps chromium
           npm run build
           nohup npm run serve -- --host 127.0.0.1 --port 5173 > /tmp/vite.log 2>&1 &
           for i in $(seq 1 60); do
@@ -250,3 +316,11 @@ jobs:
           echo "===== user-service ====="; tail -n 400 /tmp/user.log || true
           echo "===== gateway ====="; tail -n 200 /tmp/gateway.log || true
           echo "===== others ====="; tail -n 80 /tmp/content.log /tmp/practice.log /tmp/insight.log /tmp/ai.log /tmp/vite.log || true
+
+      - name: Upload E2E failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure
+          path: runtime/_payload/e2e
+          if-no-files-found: ignore
