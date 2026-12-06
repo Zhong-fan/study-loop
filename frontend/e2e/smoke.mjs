@@ -120,8 +120,10 @@ async function main() {
         assert.deepEqual(items.map((text) => text.trim()), ['首页', '做题', '题库', '错题', '统计']);
     });
 
-    await step('概览数据面板', async () => {
-        assert.ok((await page.locator('.calendar-day').count()) >= 28, '概览应显示学习日历');
+    await step('首页数据面板', async () => {
+        await expectVisible(page.getByText('上传课程资料'));
+        await expectVisible(page.locator('.dropzone'));
+        assert.ok((await page.locator('.calendar-day').count()) >= 28, '首页应显示学习日历');
     });
 
     await step('导航到做题页', async () => {
