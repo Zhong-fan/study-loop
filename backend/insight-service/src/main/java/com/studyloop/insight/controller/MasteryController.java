@@ -47,6 +47,12 @@ public class MasteryController {
                 request.getCourseId(), request.getCorrect()));
     }
 
+    @Operation(summary = "全部掌握度（题库状态）")
+    @GetMapping("/mastery")
+    public Result<List<MasteryVO>> list(@RequestParam(required = false) Long courseId) {
+        return Result.ok(masteryService.list(UserContext.requireUserId(), courseId));
+    }
+
     @Operation(summary = "今日待练")
     @GetMapping("/due")
     public Result<List<MasteryVO>> due(@RequestParam(required = false) Long courseId) {

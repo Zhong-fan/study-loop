@@ -13,6 +13,9 @@ public interface MasteryService {
     /** 按知识点拆分的作答：分别更新表层/深层掌握度 */
     MasteryVO recordDetails(Long userId, Long courseId, Long attemptId, java.util.List<com.studyloop.insight.dto.AttemptRequest.Detail> details);
 
+    /** 全部掌握度记录，供题库显示没做/熟悉/生疏 */
+    List<MasteryVO> list(Long userId, Long courseId);
+
     /** 今天该复习的知识点 */
     List<MasteryVO> due(Long userId, Long courseId);
 

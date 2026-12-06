@@ -48,12 +48,12 @@
 
         <div class="overflow-hidden rounded-2xl border border-line bg-surface">
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[900px] text-base">
+                <table class="w-full min-w-[900px] table-fixed text-base">
                     <thead class="bg-surface-2 text-sm text-ink-muted">
                         <tr>
-                            <th class="px-6 py-5 text-left font-medium">题目</th>
-                            <th class="w-56 px-5 py-5 text-left font-medium">课程</th>
-                            <th class="w-44 px-6 py-5 text-right font-medium">操作</th>
+                            <th class="px-6 py-5 text-left align-top font-medium">题目</th>
+                            <th class="w-56 px-5 py-5 text-left align-top font-medium">课程</th>
+                            <th class="w-56 px-6 py-5 text-right align-top font-medium">操作</th>
                         </tr>
                     </thead>
                     <transition-group name="row-move" tag="tbody">
@@ -62,8 +62,8 @@
                                 <p class="question-stem-text">{{ row.stem }}</p>
                                 <div class="question-meta-line">
                                     <span class="meta-type">{{ typeText(row.type) }}</span>
+                                    <span class="mastery-tag" :class="masteryStatus(row).cls">{{ masteryStatus(row).label }}</span>
                                     <span>难度 {{ row.difficulty ?? '—' }}</span>
-                                    <span>认知 {{ bloomText(row.bloom) }}</span>
                                     <span>{{ row.createdAt }}</span>
                                     <SourceTag :type="row.materialId ? 'PPT' : 'MANUAL'" />
                                 </div>
@@ -254,7 +254,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { downloadFile } from '@/utils/request';
-import { createQuestion, deleteQuestion, downloadQuestionTemplate, exportQuestions, getChapters, getCourses, getKnowledgeByChapter, getQuestion, getQuestions, generateQuestions, importQuestions, updateQuestion } from '@/api';
+import { createQuestion, deleteQuestion, downloadQuestionTemplate, exportQuestions, getChapters, getCourses, getKnowledgeByChapter, getMastery, getQuestion, getQuestions, generateQuestions, importQuestions, updateQuestion } from '@/api';
 
 const route = useRoute();
 const router = useRouter();
@@ -275,12 +275,26 @@ const loadError = ref('');
 const generating = ref(false);
 const saving = ref(false);
 const rows = ref<any[]>([]);
+const mastery = ref<any[]>([]);
 const courses = ref<any[]>([]);
 const total = ref(0);
 const page = ref(1);
 const size = ref(10);
 
 const filter = reactive<any>({ courseId: null, type: null });
+
+const masteryMap = computed(() => new Map(mastery.value.map((item: any) => [item.knowledgeId, item])));
+
+const masteryStatus = (row: any) => {
+    const record = masteryMap.value.get(row.knowledgeId);
+    if (!record || !record.totalCount) {
+        return { label: '没做', cls: 'is-new' };
+    }
+    if (record.totalCount >= 2 && (record.accuracy || 0) >= 0.8) {
+        return { label: '熟悉', cls: 'is-known' };
+    }
+    return { label: '生疏', cls: 'is-shaky' };
+};
 
 const activeFilterText = computed(() => {
     const course = courses.value.find((c: any) => c.id === filter.courseId)?.name;
@@ -378,7 +392,6 @@ const typeMap: Record<string, string> = {
     IMAGE: '图片'
 };
 const typeText = (t: string) => typeMap[t] || t;
-const bloomText = (b: string) => ({ REMEMBER: '识记', UNDERSTAND: '理解', APPLY: '应用', ANALYZE: '分析' } as any)[b] || '—';
 
 const answerPlaceholder = computed(() => {
     if (form.type === 'SINGLE') return '例如：A';
@@ -395,6 +408,7 @@ const load = async () => {
     loading.value = true;
     loadError.value = '';
     try {
+        const masteryRequest = getMastery(filter.courseId || null).catch(() => []);
         const data = await getQuestions({
             page: page.value,
             size: size.value,
@@ -403,6 +417,7 @@ const load = async () => {
         });
         rows.value = data.records;
         total.value = data.total;
+        mastery.value = await masteryRequest;
     } catch (error: any) {
         loadError.value = error?.message || '题目加载失败';
     } finally {
@@ -649,6 +664,7 @@ onMounted(async () => {
     display: -webkit-box;
     max-width: 1080px;
     overflow: hidden;
+    overflow-wrap: anywhere;
     color: var(--color-ink-strong);
     font-size: 18px;
     font-weight: 500;
@@ -668,6 +684,24 @@ onMounted(async () => {
 .question-meta-line > span {
     white-space: nowrap;
 }
+.mastery-tag {
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 13px;
+    font-weight: 600;
+}
+.mastery-tag.is-new {
+    background: var(--color-surface-2);
+    color: var(--color-ink-muted);
+}
+.mastery-tag.is-known {
+    background: #e8f5f0;
+    color: #2e7d68;
+}
+.mastery-tag.is-shaky {
+    background: #fdf3e3;
+    color: #9a6700;
+}
 .meta-type {
     border-radius: 999px;
     background: var(--color-brand-soft);
@@ -678,6 +712,7 @@ onMounted(async () => {
 }
 .action-button {
     height: 40px;
+    white-space: nowrap;
     border: 1px solid var(--color-line);
     border-radius: 9px;
     padding: 0 17px;

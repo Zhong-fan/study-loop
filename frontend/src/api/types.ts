@@ -91,6 +91,18 @@ export interface Question {
     quote?: string | null;
 }
 
+export interface Mastery {
+    knowledgeId: number;
+    totalCount: number;
+    correctCount: number;
+    accuracy: number;
+    stage: number;
+    nextReview?: string | null;
+    surfaceAccuracy?: number | null;
+    deepAccuracy?: number | null;
+    transferFlag?: number | null;
+}
+
 export interface GenerateResult {
     knowledge: number;
     questions: number;
