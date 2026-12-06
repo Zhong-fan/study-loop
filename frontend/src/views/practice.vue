@@ -139,7 +139,7 @@
 
                     <transition name="question-swap" mode="out-in">
                         <div :key="index">
-                            <h1 ref="stemEl" tabindex="-1" class="question-stem outline-none">{{ current.stem }}</h1>
+                            <h1 ref="stemEl" tabindex="-1" class="question-stem outline-none" :style="{ fontSize: stemFontSize }">{{ current.stem }}</h1>
 
                             <div v-if="isChoice" class="option-stack">
                                 <button
@@ -241,30 +241,35 @@
                     </transition>
                 </article>
 
-                <aside class="session-aside">
-                    <div class="aside-card">
-                        <p class="aside-label">当前进度</p>
-                        <div class="aside-progress">
-                            <b>{{ index + 1 }}</b>
-                            <span>/ {{ questions.length }}</span>
+                <aside class="progress-panel" aria-label="答题进度">
+                    <div class="progress-panel-head">
+                        <div>
+                            <p class="aside-label">答题进度</p>
+                            <p class="progress-summary">{{ answered }} / {{ questions.length }} 已答 · {{ correct }} 答对</p>
                         </div>
-                        <div class="aside-stats">
-                            <div><b>{{ answered }}</b><span>已答</span></div>
-                            <div><b>{{ correct }}</b><span>答对</span></div>
-                            <div><b>{{ questions.length - answered }}</b><span>剩余</span></div>
-                        </div>
+                        <span class="progress-legend"><i class="legend-dot is-correct"></i>对</span>
+                        <span class="progress-legend"><i class="legend-dot is-wrong"></i>错</span>
+                        <span class="progress-legend"><i class="legend-dot"></i>未答</span>
                     </div>
 
-                    <div class="aside-card">
-                        <p class="aside-label">练习范围</p>
-                        <p class="aside-course">{{ selectedCourse?.name || '错题重练' }}</p>
-                        <p class="aside-muted">{{ sessionChapter || '全部章节' }}</p>
-                        <p class="aside-mode">{{ modeLabel }}</p>
+                    <div v-for="group in progressGroups" :key="group.type" class="progress-group">
+                        <div class="progress-group-head">
+                            <span>{{ group.label }}</span>
+                            <span>{{ group.items.length }} 题</span>
+                        </div>
+                        <div class="progress-grid">
+                            <button
+                                v-for="item in group.items"
+                                :key="item.questionId"
+                                type="button"
+                                class="progress-square"
+                                :class="[item.state, { current: index === item.index }]"
+                                :aria-current="index === item.index ? 'true' : undefined"
+                                :aria-label="`第 ${item.index + 1} 题，${group.label}，${stateLabel(item.state)}`"
+                                @click="jumpTo(item.index)"
+                            >{{ item.index + 1 }}</button>
+                        </div>
                     </div>
-
-                    <button type="button" class="secondary-button w-full" @click="leaveSession">
-                        {{ sessionMode === 'SINGLE' ? '返回错题本' : '退出练习' }}
-                    </button>
                 </aside>
             </div>
         </section>
@@ -313,6 +318,7 @@ const chapters = ref<Chapter[]>([]);
 const selectedCourse = ref<Course | null>(null);
 const bankQuestions = ref<Question[]>([]);
 const questions = ref<PracticeQuestion[]>([]);
+const questionStates = ref<Record<number, 'unanswered' | 'correct' | 'wrong'>>({});
 const sessionMode = ref<SessionMode>('AUTO');
 const sessionChapter = ref('');
 const sessionSource = ref<PracticeQuestion[]>([]);
@@ -372,6 +378,49 @@ const relativeDue = (value: string) => {
     if (days === 1) return '明天';
     if (days === 2) return '后天';
     return `${days} 天后`;
+};
+
+const progressGroups = computed(() => {
+    const order = ['SINGLE', 'MULTIPLE', 'JUDGE', 'BLANK', 'SUBJECTIVE', 'COMPOSITE', 'CODE', 'IMAGE'];
+    const groups = new Map<string, { type: string; label: string; items: { index: number; questionId: number; state: string }[] }>();
+    questions.value.forEach((question, index) => {
+        const type = order.includes(question.type) ? question.type : 'OTHER';
+        if (!groups.has(type)) {
+            groups.set(type, { type, label: type === 'OTHER' ? '其他' : typeText(question.type), items: [] });
+        }
+        groups.get(type)!.items.push({
+            index,
+            questionId: question.questionId,
+            state: questionStates.value[question.questionId] || 'unanswered'
+        });
+    });
+    return [...groups.values()].sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+});
+
+const stemFontSize = computed(() => {
+    const length = (current.value?.stem || '').length;
+    if (length <= 30) return 'clamp(32px, 2.6vw, 44px)';
+    if (length <= 80) return 'clamp(26px, 2vw, 36px)';
+    if (length <= 160) return 'clamp(21px, 1.6vw, 28px)';
+    return 'clamp(18px, 1.35vw, 23px)';
+});
+
+const stateLabel = (state: string) => {
+    if (state === 'correct') return '答对';
+    if (state === 'wrong') return '答错';
+    return '未答';
+};
+
+const markQuestionState = (score: number) => {
+    questionStates.value[current.value.questionId] = score >= 1 ? 'correct' : 'wrong';
+};
+
+const jumpTo = async (target: number) => {
+    if (target === index.value) return;
+    index.value = target;
+    resetCard();
+    await nextTick();
+    stemEl.value?.focus({ preventScroll: true });
 };
 
 const modeLabel = computed(() => {
@@ -525,6 +574,7 @@ const beginSession = (list: Question[], mode: SessionMode, chapterTitle = '') =>
         return;
     }
     questions.value = toPracticeQuestions(list);
+    questionStates.value = {};
     sessionSource.value = [...questions.value];
     sessionMode.value = mode;
     sessionChapter.value = chapterTitle;
@@ -552,6 +602,7 @@ const loadSingleIntoSession = (detail: Question) => {
         difficulty: detail.difficulty,
         materialId: detail.materialId
     }];
+    questionStates.value = {};
     sessionSource.value = [...questions.value];
     sessionMode.value = 'SINGLE';
     sessionChapter.value = '';
@@ -596,6 +647,7 @@ const leaveSession = () => {
 const restart = () => {
     if (!sessionSource.value.length) return;
     questions.value = shuffle(sessionSource.value);
+    questionStates.value = {};
     index.value = 0;
     answered.value = 0;
     correct.value = 0;
@@ -621,6 +673,7 @@ const submit = async () => {
             Date.now() - startAt.value
         );
         result.value = data;
+        markQuestionState(data.score);
         answered.value += 1;
         if (data.score >= 1) correct.value += 1;
     } finally {
@@ -650,6 +703,7 @@ const rate = async (rating: number) => {
     try {
         const data = await rateQuestion(current.value.questionId, rating, Date.now() - startAt.value);
         result.value = data;
+        markQuestionState(data.score);
         answered.value += 1;
         if (data.score >= 1) correct.value += 1;
     } finally {
@@ -1165,77 +1219,95 @@ watch(() => route.query.questionId, async (value) => {
     border-color: #e2a18e;
     background: #fdf1ed;
 }
-.session-aside {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-}
-.aside-card {
+.progress-panel {
     border: 1px solid var(--color-line);
     border-radius: 14px;
     background: var(--color-surface);
-    padding: 20px;
+    padding: 18px;
 }
-.aside-label {
-    color: var(--color-ink-subtle);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-}
-.aside-progress {
+.progress-panel-head {
     display: flex;
-    align-items: baseline;
-    gap: 5px;
-    margin-top: 10px;
-}
-.aside-progress b {
-    color: var(--color-ink-strong);
-    font-size: 38px;
-    font-weight: 650;
-    line-height: 1;
-}
-.aside-progress span {
-    color: var(--color-ink-muted);
-    font-size: 14px;
-}
-.aside-stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
-    margin-top: 20px;
-    border-top: 1px solid var(--color-line-soft);
-    padding-top: 14px;
+    border-bottom: 1px solid var(--color-line-soft);
+    padding-bottom: 12px;
 }
-.aside-stats div {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+.progress-panel-head > div {
+    flex: 1;
 }
-.aside-stats b {
-    color: var(--color-ink-strong);
-    font-size: 18px;
-}
-.aside-stats span {
-    color: var(--color-ink-muted);
-    font-size: 10px;
-}
-.aside-course {
-    margin-top: 10px;
-    color: var(--color-ink-strong);
-    font-size: 15px;
-    font-weight: 600;
-}
-.aside-muted {
+.progress-summary {
     margin-top: 3px;
     color: var(--color-ink-muted);
     font-size: 12px;
-    line-height: 1.5;
 }
-.aside-mode {
-    margin-top: 12px;
-    color: var(--color-brand);
-    font-size: 12px;
+.progress-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--color-ink-muted);
+    font-size: 10px;
+}
+.legend-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background: var(--color-surface-2);
+}
+.legend-dot.is-correct {
+    background: #55a894;
+}
+.legend-dot.is-wrong {
+    background: #df7b61;
+}
+.progress-group {
+    margin-top: 14px;
+}
+.progress-group-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    color: var(--color-ink-muted);
+    font-size: 11px;
+}
+.progress-group-head span:first-child {
+    color: var(--color-ink);
     font-weight: 600;
+}
+.progress-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 7px;
+}
+.progress-square {
+    display: grid;
+    aspect-ratio: 1;
+    place-items: center;
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    background: var(--color-surface-2);
+    color: var(--color-ink-muted);
+    font-size: 11px;
+    font-weight: 600;
+    transition: border-color 120ms, background 120ms;
+}
+.progress-square:hover {
+    border-color: var(--color-brand);
+}
+.progress-square.correct {
+    border-color: #8cc9b8;
+    background: #edf8f4;
+    color: #2e7d68;
+}
+.progress-square.wrong {
+    border-color: #e2a18e;
+    background: #fdf1ed;
+    color: #b94f35;
+}
+.progress-square.current {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 1px;
 }
 .question-loading {
     margin-top: 22px;
@@ -1285,7 +1357,7 @@ watch(() => route.query.questionId, async (value) => {
 }
 @media (min-width: 1180px) {
     .session-grid {
-        grid-template-columns: minmax(0, 1fr) 300px;
+        grid-template-columns: minmax(0, 1fr) 340px;
         align-items: start;
     }
     .session-aside {
@@ -1327,8 +1399,10 @@ watch(() => route.query.questionId, async (value) => {
     .question-stem {
         margin-top: 16px;
     }
-    .session-aside {
+    .progress-panel {
         order: -1;
+        max-height: 46vh;
+        overflow-y: auto;
     }
 }
 .question-swap-enter-active {
