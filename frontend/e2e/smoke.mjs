@@ -45,7 +45,7 @@ async function loginAsAdmin(target) {
     await target.locator('#password').fill(ADMIN_PASSWORD);
     await target.locator('form').getByRole('button', { name: '登录' }).click();
     await target.waitForURL('**/#/dashboard', { timeout: 15000 });
-    await expectVisible(target.locator('.app-ui h1', { hasText: '首页' }));
+    await expectVisible(target.getByText('上传课程资料'));
 }
 
 async function main() {
@@ -132,10 +132,10 @@ async function main() {
         await expectVisible(page.locator('.practice'));
     });
 
-    await step('返回概览', async () => {
+    await step('返回首页', async () => {
         await page.locator('aside nav a', { hasText: '首页' }).click();
         await page.waitForURL('**/#/dashboard');
-        await expectVisible(page.locator('.app-ui h1', { hasText: '首页' }));
+        await expectVisible(page.getByText('上传课程资料'));
     });
 
     await step('打开题库', async () => {

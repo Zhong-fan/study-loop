@@ -1,10 +1,6 @@
 <template>
     <div class="flex min-h-[calc(100vh-8rem)] w-full flex-col">
         <LoadError v-if="loadError" :message="loadError" @retry="load" />
-        <div class="mb-5">
-            <h1 class="text-2xl font-semibold tracking-tight text-ink-strong">首页</h1>
-        </div>
-
         <MaterialUploadPanel :courses="courses" :course-id="courseId" class="mb-4" />
         <StudyCalendar :course-id="courseId" class="mt-4" />
 
