@@ -343,11 +343,15 @@ const stemEl = ref<HTMLElement | null>(null);
 const current = computed<any>(() => questions.value[index.value] || {});
 const finished = computed(() => questions.value.length > 0 && index.value >= questions.value.length);
 const singleQuestionId = computed(() => Number(route.query.questionId || 0));
+
+const singleReturn = computed(() => route.query.from === 'bank'
+    ? { label: '返回题库', path: '/questions' }
+    : { label: '返回错题本', path: '/wrong-book' });
 const isChoice = computed(() => ['SINGLE', 'MULTIPLE', 'JUDGE'].includes(current.value?.type));
 const isObjective = computed(() => ['SINGLE', 'MULTIPLE', 'JUDGE', 'BLANK'].includes(current.value?.type));
 const headerBackLabel = computed(() => {
     if (stage.value === 'chapter') return '全部课程';
-    return sessionMode.value === 'SINGLE' ? '返回错题本' : '退出练习';
+    return sessionMode.value === 'SINGLE' ? singleReturn.value.label : '退出练习';
 });
 
 const backFromHeader = () => {
@@ -361,9 +365,10 @@ const backFromHeader = () => {
 const courseTags = (course: Course) => {
     const text = course.description || '';
     const tags: string[] = [];
-    if (/真实|本地/.test(text)) tags.push('真实课件');
     if (/PPT/i.test(text)) tags.push('PPT');
+    if (/PDF/i.test(text)) tags.push('PDF');
     if (/AI/i.test(text)) tags.push('AI 抽取');
+    if (/真实|本地/.test(text) && !tags.length) tags.push('本地导入');
     if (!tags.length) tags.push('课程资料');
     return Array.from(new Set(tags)).slice(0, 3);
 };
@@ -636,7 +641,7 @@ const backToCourses = () => {
 
 const leaveSession = () => {
     if (sessionMode.value === 'SINGLE') {
-        router.push('/wrong-book');
+        router.push(singleReturn.value.path);
         return;
     }
     stage.value = 'chapter';
