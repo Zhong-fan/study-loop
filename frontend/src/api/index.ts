@@ -12,6 +12,7 @@ import type {
     Knowledge,
     KnowledgeEvidence,
     LoginResult,
+    Mastery,
     Material,
     MaterialPage,
     NotificationPage,
@@ -152,6 +153,7 @@ export const deleteKnowledge = (id: number) => http.delete<void>(`/knowledge/${i
 export const getCoverage = (courseId: number) => http.get('/insight/coverage', { courseId });
 
 export const getWeakKnowledge = (courseId?: number | null) => http.get('/insight/weak', { courseId });
+export const getMastery = (courseId?: number | null) => http.get<Mastery[]>('/insight/mastery', { courseId });
 export const getTransfer = (courseId?: number | null) => http.get('/insight/transfer', { courseId });
 
 export const resetMastery = (knowledgeId: number) =>

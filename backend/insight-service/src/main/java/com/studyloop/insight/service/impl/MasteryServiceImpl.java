@@ -209,6 +209,20 @@ public class MasteryServiceImpl implements MasteryService {
     }
 
     @Override
+    public List<MasteryVO> list(Long userId, Long courseId) {
+        QueryWrapper<Mastery> wrapper = new QueryWrapper<>();
+        wrapper.eq("user_id", userId);
+        if (courseId != null) {
+            wrapper.eq("course_id", courseId);
+        }
+        List<MasteryVO> result = new ArrayList<>();
+        for (Mastery mastery : masteryMapper.selectList(wrapper)) {
+            result.add(toVO(mastery));
+        }
+        return result;
+    }
+
+    @Override
     public List<MasteryVO> due(Long userId, Long courseId) {
         String key = dueKey(userId, courseId);
 
