@@ -64,10 +64,7 @@
         <div v-if="modalOpen" class="day-modal-backdrop" @click.self="closeModal">
             <section class="day-modal" role="dialog" aria-modal="true" aria-label="当天学习记录" @keydown.esc="closeModal">
                 <header class="modal-head">
-                    <button v-if="detailView" type="button" class="modal-icon" aria-label="返回汇总" @click="detailView = false">
-                        <ChevronLeftIcon class="size-4" />
-                    </button>
-                    <span v-else class="modal-icon-spacer"></span>
+                    <span class="modal-icon-spacer"></span>
                     <p class="modal-date">{{ modalDate }}</p>
                     <button type="button" class="modal-icon" aria-label="关闭" @click="closeModal">
                         <XIcon class="size-4" />
@@ -76,85 +73,29 @@
 
                 <div v-if="loadingDaily" class="modal-loading">加载中…</div>
                 <template v-else-if="daily">
-                    <template v-if="!detailView">
-                        <div class="summary-rows">
-                            <div class="summary-row">
-                                <span class="summary-face is-ok">☺</span>
-                                <span class="summary-label">正确</span>
-                                <span class="summary-track"><i class="is-ok" :style="{ width: `${correctPercent(daily)}%` }"></i></span>
-                                <b>{{ daily.correctCount }}</b>
-                            </div>
-                            <div class="summary-row">
-                                <span class="summary-face is-bad">☹</span>
-                                <span class="summary-label">错误</span>
-                                <span class="summary-track"><i class="is-bad" :style="{ width: `${100 - correctPercent(daily)}%` }"></i></span>
-                                <b>{{ daily.wrongCount }}</b>
-                            </div>
+                    <div class="summary-rows">
+                        <div class="summary-row">
+                            <span class="summary-face is-ok">☺</span>
+                            <span class="summary-label">正确</span>
+                            <span class="summary-track"><i class="is-ok" :style="{ width: `${correctPercent(daily)}%` }"></i></span>
+                            <b>{{ daily.correctCount }}</b>
                         </div>
-
-                        <div class="summary-meta">
-                            <div><b>{{ durationText }}</b><span>时长</span></div>
-                            <div><b>{{ accuracyText }}</b><span>正确率</span></div>
+                        <div class="summary-row">
+                            <span class="summary-face is-bad">☹</span>
+                            <span class="summary-label">错误</span>
+                            <span class="summary-track"><i class="is-bad" :style="{ width: `${100 - correctPercent(daily)}%` }"></i></span>
+                            <b>{{ daily.wrongCount }}</b>
                         </div>
+                    </div>
 
-                        <button type="button" class="detail-button" @click="openDetails">
-                            查看详情
-                        </button>
-                    </template>
+                    <div class="summary-meta">
+                        <div><b>{{ durationText }}</b><span>时长</span></div>
+                        <div><b>{{ accuracyText }}</b><span>正确率</span></div>
+                    </div>
 
-                    <template v-else>
-                        <div class="detail-tabs" role="tablist" aria-label="题目筛选">
-                            <button
-                                type="button"
-                                role="tab"
-                                :aria-selected="filter === 'WRONG'"
-                                :class="{ active: filter === 'WRONG' }"
-                                @click="selectFilter('WRONG')"
-                            >错误 {{ daily.wrongCount }}</button>
-                            <button
-                                type="button"
-                                role="tab"
-                                :aria-selected="filter === 'CORRECT'"
-                                :class="{ active: filter === 'CORRECT' }"
-                                @click="selectFilter('CORRECT')"
-                            >正确 {{ daily.correctCount }}</button>
-                        </div>
-
-                        <div class="question-list">
-                            <article
-                                v-for="item in filteredQuestions"
-                                :key="item.attemptId"
-                                class="question-item"
-                                :class="{ expanded: expandedId === item.attemptId }"
-                            >
-                                <button type="button" class="question-toggle" @click="toggleQuestion(item.attemptId)">
-                                    <span class="question-state" :class="item.correct ? 'is-ok' : 'is-bad'"></span>
-                                    <span class="question-type">{{ typeText(item.type) }}</span>
-                                    <span class="question-time">{{ timeOf(item.answeredAt) }}</span>
-                                    <ChevronRightIcon class="question-chevron size-3.5" />
-                                </button>
-                                <p class="question-stem">{{ item.stem }}</p>
-
-                                <div v-if="expandedId === item.attemptId" class="question-detail">
-                                    <div v-if="item.options.length" class="option-list">
-                                        <p v-for="(option, i) in item.options" :key="i" class="option-row">
-                                            <span class="option-letter">{{ String.fromCharCode(65 + i) }}</span>
-                                            <span>{{ option }}</span>
-                                        </p>
-                                    </div>
-                                    <p class="answer-row">
-                                        <span>正确答案</span>
-                                        <b>{{ item.answer.join('、') || '—' }}</b>
-                                    </p>
-                                    <p v-if="item.analysis" class="analysis-row">
-                                        <span>解析</span>
-                                        <span>{{ item.analysis }}</span>
-                                    </p>
-                                </div>
-                            </article>
-                            <p v-if="!filteredQuestions.length" class="question-empty">这类题目没有记录。</p>
-                        </div>
-                    </template>
+                    <button type="button" class="detail-button" @click="goWrongBook">
+                        查看详情
+                    </button>
                 </template>
             </section>
         </div>
@@ -163,11 +104,13 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from '@lucide/vue';
 import { getCalendar, getDailyStats } from '@/api';
-import type { CalendarDay, DailyQuestion, DailyStats } from '@/api/types';
+import type { CalendarDay, DailyStats } from '@/api/types';
 
 const props = defineProps<{ courseId: number | null }>();
+const router = useRouter();
 
 const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
 const faces = ['😊', '😄', '🙂', '😎', '🤓', '😌', '🫡', '🤔'];
@@ -178,10 +121,7 @@ const days = ref<Map<string, CalendarDay>>(new Map());
 const daily = ref<DailyStats | null>(null);
 const error = ref('');
 const modalOpen = ref(false);
-const detailView = ref(false);
 const loadingDaily = ref(false);
-const filter = ref<'WRONG' | 'CORRECT'>('WRONG');
-const expandedId = ref<number | null>(null);
 
 const monthLabel = computed(() => {
     const [y, m] = month.value.split('-').map(Number);
@@ -211,13 +151,6 @@ const durationText = computed(() => {
     const minutes = Math.floor(seconds / 60);
     const rest = seconds % 60;
     return rest ? `${minutes} 分 ${rest} 秒` : `${minutes} 分钟`;
-});
-
-const filteredQuestions = computed<DailyQuestion[]>(() => {
-    if (!daily.value) {
-        return [];
-    }
-    return daily.value.questions.filter((item) => item.correct === (filter.value === 'CORRECT'));
 });
 
 const todayKey = () => {
@@ -290,13 +223,10 @@ const openDay = async (cell: CalendarCell) => {
     }
     selectedDate.value = cell.date;
     modalOpen.value = true;
-    detailView.value = false;
-    expandedId.value = null;
     loadingDaily.value = true;
     error.value = '';
     try {
         daily.value = await getDailyStats(cell.date, props.courseId);
-        filter.value = daily.value.wrongCount > 0 ? 'WRONG' : 'CORRECT';
     } catch (e: any) {
         error.value = e?.message || '当天记录加载失败';
         modalOpen.value = false;
@@ -307,22 +237,18 @@ const openDay = async (cell: CalendarCell) => {
 
 const closeModal = () => {
     modalOpen.value = false;
-    detailView.value = false;
-    expandedId.value = null;
 };
 
-const openDetails = () => {
-    detailView.value = true;
-    expandedId.value = null;
-};
-
-const selectFilter = (value: 'WRONG' | 'CORRECT') => {
-    filter.value = value;
-    expandedId.value = null;
-};
-
-const toggleQuestion = (attemptId: number) => {
-    expandedId.value = expandedId.value === attemptId ? null : attemptId;
+const goWrongBook = () => {
+    if (!selectedDate.value) {
+        return;
+    }
+    const query: Record<string, string> = { date: selectedDate.value };
+    if (props.courseId) {
+        query.courseId = String(props.courseId);
+    }
+    closeModal();
+    router.push({ path: '/wrong-book', query });
 };
 
 const shiftMonth = async (delta: number) => {
@@ -689,142 +615,6 @@ onMounted(loadMonth);
 }
 .detail-button:hover {
     opacity: 0.9;
-}
-.detail-tabs {
-    display: flex;
-    gap: 6px;
-    padding: 12px 0 10px;
-}
-.detail-tabs button {
-    flex: 1;
-    height: 32px;
-    border-radius: 7px;
-    color: var(--color-ink-muted);
-    font-size: 11px;
-}
-.detail-tabs button.active {
-    background: #e9f5f1;
-    color: #3f8f7d;
-    font-weight: 600;
-}
-.question-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-.question-item {
-    border: 1px solid var(--color-line-soft);
-    border-radius: 9px;
-    background: var(--color-surface);
-    padding: 10px;
-}
-.question-item.expanded {
-    border-color: color-mix(in srgb, var(--color-brand) 35%, var(--color-line));
-}
-.question-toggle {
-    display: flex;
-    width: 100%;
-    align-items: center;
-    gap: 7px;
-    color: var(--color-ink-muted);
-    font-size: 9px;
-    text-align: left;
-}
-.question-state {
-    width: 6px;
-    height: 6px;
-    flex: none;
-    border-radius: 999px;
-}
-.question-state.is-ok {
-    background: #55a894;
-}
-.question-state.is-bad {
-    background: #df7b61;
-}
-.question-type {
-    color: var(--color-ink-muted);
-}
-.question-time {
-    margin-left: auto;
-    color: var(--color-ink-subtle);
-}
-.question-chevron {
-    flex: none;
-    color: var(--color-ink-subtle);
-    transition: transform 0.15s;
-}
-.question-item.expanded .question-chevron {
-    transform: rotate(90deg);
-}
-.question-stem {
-    display: -webkit-box;
-    margin-top: 6px;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    color: var(--color-ink);
-    font-size: 12px;
-    line-height: 1.6;
-}
-.question-item.expanded .question-stem {
-    display: block;
-    overflow: visible;
-}
-.question-detail {
-    margin-top: 10px;
-    border-top: 1px solid var(--color-line-soft);
-    padding-top: 10px;
-}
-.option-list {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-.option-row {
-    display: flex;
-    gap: 7px;
-    color: var(--color-ink-muted);
-    font-size: 11px;
-    line-height: 1.5;
-}
-.option-letter {
-    display: grid;
-    width: 17px;
-    height: 17px;
-    flex: none;
-    place-items: center;
-    border: 1px solid var(--color-line);
-    border-radius: 4px;
-    color: var(--color-ink-muted);
-    font-size: 9px;
-}
-.answer-row,
-.analysis-row {
-    display: flex;
-    gap: 8px;
-    margin-top: 8px;
-    color: var(--color-ink-muted);
-    font-size: 10px;
-    line-height: 1.6;
-}
-.answer-row span,
-.analysis-row span:first-child {
-    flex: none;
-    color: var(--color-ink-subtle);
-}
-.answer-row b {
-    color: var(--color-ink);
-    font-weight: 600;
-}
-.analysis-row span:last-child {
-    color: var(--color-ink);
-}
-.question-empty {
-    padding: 24px 0;
-    color: var(--color-ink-muted);
-    font-size: 11px;
-    text-align: center;
 }
 @media (max-width: 620px) {
     .calendar-card {

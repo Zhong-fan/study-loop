@@ -4,18 +4,43 @@
         <header class="mb-4 flex items-end justify-between">
             <div>
                 <h1 class="text-2xl font-semibold tracking-tight text-ink-strong">错题本</h1>
-                <p class="mt-1 text-sm text-ink-muted">最后一次作答仍未满分的题；答对后自动移出</p>
+                <p class="mt-1 text-sm text-ink-muted">
+                    {{ date ? `${dateLabel} 当天做错的题` : '最后一次作答仍未满分的题；答对后自动移出' }}
+                </p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center justify-end gap-2">
                 <select
-                    v-model="courseId"
+                    v-model.number="courseId"
                     aria-label="按课程筛选错题"
                     class="h-8 rounded-md border border-line bg-reader px-2 text-xs outline-none focus:border-brand"
-                    @change="load"
+                    @change="onCourseChange"
                 >
                     <option :value="null">全部课程</option>
                     <option v-for="c in courses" :key="c.id" :value="c.id">{{ c.name }}</option>
                 </select>
+                <select
+                    v-model.number="chapterId"
+                    aria-label="按章节筛选错题"
+                    class="h-8 max-w-40 rounded-md border border-line bg-reader px-2 text-xs outline-none focus:border-brand disabled:opacity-40"
+                    :disabled="!chapterId && !chapters.length"
+                    @change="load"
+                >
+                    <option :value="null">全部章节</option>
+                    <option v-for="c in chapters" :key="c.id" :value="c.id">{{ c.title }}</option>
+                </select>
+                <input
+                    v-model="date"
+                    type="date"
+                    aria-label="按日期筛选错题"
+                    class="h-8 rounded-md border border-line bg-reader px-2 text-xs text-ink outline-none focus:border-brand"
+                    @change="load"
+                />
+                <button
+                    v-if="date"
+                    type="button"
+                    class="h-8 rounded-md border border-line px-2 text-xs text-ink-muted hover:bg-surface-2"
+                    @click="clearDate"
+                >清除日期</button>
                 <span class="text-xs text-ink-muted">{{ rows.length }} 题</span>
             </div>
         </header>
@@ -25,7 +50,7 @@
         </div>
 
         <div v-else-if="!rows.length" class="rounded-xl border border-line bg-surface p-10 text-center">
-            <p class="text-sm text-ink-muted">还没有错题。</p>
+            <p class="text-sm text-ink-muted">{{ date ? '这一天没有错题。' : '还没有错题。' }}</p>
             <RouterLink to="/practice" class="mt-4 inline-flex text-sm text-brand no-underline hover:underline">
                 去做题
             </RouterLink>
@@ -86,8 +111,9 @@
 
 <script setup lang="ts">
 import LoadError from '@/components/load-error.vue';
-import { onMounted, ref } from 'vue';
-import { getCourses, getWrongQuestions } from '@/api';
+import { computed, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { getChapters, getCourses, getWrongQuestions } from '@/api';
 
 const loading = ref(true);
 const loadError = ref('');
@@ -95,6 +121,10 @@ const rows = ref<any[]>([]);
 const open = ref<number | null>(null);
 const courses = ref<any[]>([]);
 const courseId = ref<number | null>(null);
+const chapterId = ref<number | null>(null);
+const chapters = ref<any[]>([]);
+const date = ref('');
+const route = useRoute();
 
 const typeMap: Record<string, string> = {
     SINGLE: '单选',
@@ -118,11 +148,43 @@ const toggle = (id: number) => {
     open.value = open.value === id ? null : id;
 };
 
+const dateLabel = computed(() => {
+    if (!date.value) {
+        return '';
+    }
+    return new Date(`${date.value}T00:00:00`).toLocaleDateString('zh-CN', {
+        month: 'long',
+        day: 'numeric'
+    });
+});
+
+const clearDate = async () => {
+    date.value = '';
+    await load();
+};
+
+const loadChapters = async () => {
+    chapterId.value = null;
+    chapters.value = [];
+    if (courseId.value) {
+        try {
+            chapters.value = await getChapters(courseId.value);
+        } catch {
+            chapters.value = [];
+        }
+    }
+};
+
+const onCourseChange = async () => {
+    await loadChapters();
+    await load();
+};
+
 const load = async () => {
     loading.value = true;
     loadError.value = '';
     try {
-        rows.value = (await getWrongQuestions(courseId.value)) || [];
+        rows.value = (await getWrongQuestions(courseId.value, chapterId.value, date.value || null)) || [];
     } catch (error: any) {
         loadError.value = error?.message || '错题加载失败';
     } finally {
@@ -131,9 +193,17 @@ const load = async () => {
 };
 
 onMounted(async () => {
+    const queryCourse = Number(route.query.courseId || 0);
+    if (queryCourse) {
+        courseId.value = queryCourse;
+    }
+    if (typeof route.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.date)) {
+        date.value = route.query.date;
+    }
     try {
         const data = await getCourses({ page: 1, size: 100 });
         courses.value = data.records || [];
+        await loadChapters();
         await load();
     } catch (error: any) {
         loadError.value = error?.message || '课程或错题加载失败';
