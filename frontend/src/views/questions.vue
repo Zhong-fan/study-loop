@@ -17,15 +17,7 @@
             </div>
         </header>
 
-        <section class="course-filter">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <p class="filter-kicker">COURSE</p>
-                    <h2 class="filter-title">选择课程</h2>
-                </div>
-                <span class="text-sm text-ink-muted">第 {{ page }} 页 · 每页 {{ size }} 题</span>
-            </div>
-
+        <section class="course-filter" aria-label="题库筛选">
             <div class="course-chips">
                 <button type="button" class="filter-chip" :class="{ active: filter.courseId === null }" @click="selectCourse(null)">
                     全部课程
@@ -597,23 +589,10 @@ onMounted(async () => {
     background: var(--color-surface);
     padding: 20px 22px;
 }
-.filter-kicker {
-    color: var(--color-brand);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.16em;
-}
-.filter-title {
-    margin-top: 4px;
-    color: var(--color-ink-strong);
-    font-size: 18px;
-    font-weight: 650;
-}
 .course-chips {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 14px;
 }
 .filter-chip {
     height: 40px;
