@@ -6,7 +6,7 @@
             <div>
                 <h1 class="text-3xl font-semibold tracking-tight text-ink-strong">题库</h1>
                 <p class="mt-2 text-sm text-ink-muted">
-                    共 {{ total }} 题 · 当前：{{ activeFilterText }}
+                    共 {{ total }} 题 · 当前：{{ activeFilterText }} · 点击题目开始练习
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -57,7 +57,20 @@
                         </tr>
                     </thead>
                     <transition-group name="row-move" tag="tbody">
-                        <tr v-for="row in rows" :key="row.id" class="border-t border-line-soft transition-colors hover:bg-surface-2/50">
+                        <tr v-if="loading" key="loading">
+                            <td colspan="3" class="px-6 py-16 text-center text-base text-ink-muted">题目加载中…</td>
+                        </tr>
+                        <tr
+                            v-for="row in rows"
+                            :key="row.id"
+                            class="question-row border-t border-line-soft transition-colors hover:bg-surface-2/50"
+                            role="link"
+                            tabindex="0"
+                            title="点击开始练习"
+                            @click="startPractice(row)"
+                            @keydown.enter="startPractice(row)"
+                            @keydown.space.prevent="startPractice(row)"
+                        >
                             <td class="px-6 py-6">
                                 <p class="question-stem-text">{{ row.stem }}</p>
                                 <div class="question-meta-line">
@@ -71,12 +84,12 @@
                             <td class="px-5 py-6 align-top text-base text-ink">{{ courseName(row.courseId) }}</td>
                             <td class="px-6 py-6 text-right align-top">
                                 <div class="flex justify-end gap-2">
-                                    <button type="button" class="action-button" @click="openEdit(row)">编辑</button>
-                                    <button type="button" class="action-button action-delete" @click="remove(row)">删除</button>
+                                    <button type="button" class="action-button" @click.stop="openEdit(row)">编辑</button>
+                                    <button type="button" class="action-button action-delete" @click.stop="remove(row)">删除</button>
                                 </div>
                             </td>
                         </tr>
-                        <tr v-if="!rows.length" key="empty">
+                        <tr v-if="!loading && !rows.length" key="empty">
                             <td colspan="3" class="px-4 py-20 text-center text-base text-ink-muted">
                                 <p>题库还是空的</p>
                                 <div class="mt-4 flex justify-center gap-3">
@@ -404,6 +417,10 @@ const answerHint = computed(() =>
     ['SINGLE', 'MULTIPLE'].includes(form.type) ? '填选项字母，多选用英文逗号分隔' : ''
 );
 
+const startPractice = (row: any) => {
+    router.push({ path: '/practice', query: { questionId: row.id, from: 'bank' } });
+};
+
 const load = async () => {
     loading.value = true;
     loadError.value = '';
@@ -659,6 +676,13 @@ onMounted(async () => {
     background: var(--color-brand-soft);
     color: var(--color-ink-blue);
     font-weight: 600;
+}
+.question-row {
+    cursor: pointer;
+}
+.question-row:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: -2px;
 }
 .question-stem-text {
     display: -webkit-box;

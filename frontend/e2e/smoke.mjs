@@ -152,8 +152,20 @@ async function main() {
         await page.locator('aside nav a', { hasText: '题库' }).click();
         await page.waitForURL('**/#/questions');
         await expectVisible(page.getByRole('heading', { name: '题库' }));
-        assert.ok((await page.locator('tbody tr').count()) >= 1);
         await expectVisible(page.getByRole('button', { name: '导入' }));
+        await page.locator('.question-row, tbody tr').first().waitFor({ state: 'visible', timeout: 10000 });
+        if ((await page.locator('.question-row').count()) === 0) {
+            await expectVisible(page.getByText('题库还是空的'));
+            console.log('      skip: 当前题库为空');
+            return;
+        }
+        await page.locator('.question-row').first().click();
+        await page.waitForURL('**/#/practice?questionId=*');
+        assert.ok(page.url().includes('from=bank'), '题库进入答题应带 from=bank');
+        await expectVisible(page.locator('.question-card'));
+        await expectVisible(page.locator('#page-title-slot').getByRole('button', { name: '返回题库' }));
+        await page.locator('#page-title-slot button').click();
+        await page.waitForURL('**/#/questions');
     });
 
     await step('打开错题本', async () => {
