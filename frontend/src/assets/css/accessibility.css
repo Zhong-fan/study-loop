@@ -1,0 +1,25 @@
+/* 全站可访问性基线：焦点、减少动效、弱文字对比度。放在最后引入以覆盖工具类。 */
+body {
+    font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+}
+
+:focus-visible {
+    outline: 2px solid var(--color-brand, #4c6ef5) !important;
+    outline-offset: 2px !important;
+}
+
+/* subtle 只留给装饰/大字；有信息量的小字统一提到 muted（小字 AA） */
+.app-ui .text-ink-subtle {
+    color: var(--color-ink-muted) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
