@@ -1,8 +1,8 @@
 <template>
-    <div class="mx-auto max-w-5xl">
+    <div class="w-full">
         <LoadError v-if="loadError" :message="loadError" @retry="reload" />
         <div class="mb-4 flex flex-wrap items-center gap-2">
-            <h1 class="mr-auto text-base font-semibold text-ink-strong">真题</h1>
+            <h1 class="mr-auto text-2xl font-semibold tracking-tight text-ink-strong">真题</h1>
             <el-select v-model="courseId" placeholder="选择课程" style="width: 180px" @change="load">
                 <el-option v-for="c in courses" :key="c.id" :label="c.name" :value="c.id" />
             </el-select>

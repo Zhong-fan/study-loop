@@ -5,36 +5,36 @@
         </a>
 
         <!-- 桌面侧栏 -->
-        <aside class="hidden w-[200px] shrink-0 flex-col border-r border-line bg-surface-2 md:flex">
-            <div class="flex items-center gap-2.5 px-4 pb-3 pt-5">
-                <div class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand shadow-sm">
+        <aside class="hidden w-[240px] shrink-0 flex-col border-r border-line bg-surface-2 md:flex">
+            <div class="flex items-center gap-3 px-5 pb-4 pt-6">
+                <div class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand shadow-sm">
                     <BookOpenIcon class="size-5 text-white" />
                 </div>
                 <div class="leading-tight">
-                    <div class="text-lg font-semibold tracking-tight text-brand">CMMR</div>
+                    <div class="text-xl font-semibold tracking-tight text-brand">CMMR</div>
                     <div class="text-[10px] font-medium tracking-[0.2em] text-ink-subtle">STUDY</div>
                 </div>
             </div>
 
-            <nav ref="desktopNav" aria-label="主导航" class="relative flex flex-col gap-1 px-3 py-2">
+            <nav ref="desktopNav" aria-label="主导航" class="relative flex flex-col gap-1 px-3 py-3">
                 <span class="nav-indicator" :style="desktopIndicator"></span>
                 <RouterLink
                     v-for="item in NAV_ITEMS"
                     :key="item.to"
                     :to="item.to"
-                    class="nav-link relative z-10 flex items-center gap-2.5 rounded-md px-3 py-2 no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus" :aria-current="isActive(item.to) ? 'page' : undefined"
+                    class="nav-link relative z-10 flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-[15px] no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus" :aria-current="isActive(item.to) ? 'page' : undefined"
                     :class="isActive(item.to) ? 'active font-medium text-ink-blue' : 'text-ink hover:bg-surface'"
                 >
                     <component
                         :is="item.icon"
-                        class="size-4 shrink-0"
+                        class="size-[18px] shrink-0"
                         :class="isActive(item.to) ? 'active text-ink-blue' : 'text-ink-muted'"
                     />
                     <span>{{ item.label }}</span>
                 </RouterLink>
             </nav>
 
-            <div class="mt-auto border-t border-line-soft px-3 py-3">
+            <div class="mt-auto border-t border-line-soft px-4 py-4">
                 <div class="flex items-center gap-2.5">
                     <div class="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-semibold text-ink-blue">
                         {{ initials }}
@@ -58,10 +58,10 @@
 
         <!-- 主列 -->
         <div class="flex min-w-0 flex-1 flex-col">
-            <header class="flex h-14 shrink-0 items-center justify-between border-b border-line bg-surface px-4 md:px-5">
+            <header class="flex h-16 shrink-0 items-center justify-between border-b border-line bg-surface px-5 md:px-7">
                 <div class="flex items-center gap-2.5">
                     <span class="text-base font-semibold tracking-tight text-brand md:hidden">CMMR</span>
-                    <span class="hidden text-sm font-medium text-ink md:block">{{ pageTitle }}</span>
+                    <span class="hidden text-base font-medium text-ink md:block">{{ pageTitle }}</span>
                 </div>
                 <div class="flex items-center gap-2">
                     <div class="relative">
@@ -115,7 +115,7 @@
                 <button type="button" class="shrink-0 rounded border border-warn/30 px-2 py-1 hover:bg-surface" @click="exitContentMode">退出内容模式</button>
             </div>
 
-            <main id="main-content" tabindex="-1" class="min-h-0 flex-1 overflow-y-auto p-4 pb-24 outline-none md:p-5 md:pb-5">
+            <main id="main-content" tabindex="-1" class="min-h-0 flex-1 overflow-y-auto p-5 pb-24 outline-none md:p-8 md:pb-8">
                 <router-view />
             </main>
         </div>

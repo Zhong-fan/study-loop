@@ -1,7 +1,7 @@
 <template>
-    <div class="mx-auto max-w-6xl space-y-4">
+    <div class="w-full space-y-4">
         <div class="flex items-center justify-between gap-3">
-            <h1 class="text-2xl font-semibold tracking-tight text-ink-strong">AI 出题</h1>
+            <h1 class="text-3xl font-semibold tracking-tight text-ink-strong">AI 出题</h1>
             <span
                 class="rounded-full px-2.5 py-1 text-xs"
                 :class="aiReady ? 'bg-ok-soft text-ok' : 'bg-surface-2 text-ink-muted'"

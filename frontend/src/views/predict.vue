@@ -1,8 +1,8 @@
 <template>
-    <div class="mx-auto max-w-3xl space-y-4">
+    <div class="w-full space-y-4">
         <LoadError v-if="loadError" :message="loadError" @retry="reload" />
         <div>
-            <h1 class="text-2xl font-semibold tracking-tight text-ink-strong">预测卷</h1>
+            <h1 class="text-3xl font-semibold tracking-tight text-ink-strong">预测卷</h1>
             <p class="mt-1 text-sm text-ink-muted">按重点标注、例题、重复出现和原文依据排序。</p>
         </div>
 

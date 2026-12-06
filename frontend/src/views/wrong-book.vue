@@ -1,10 +1,10 @@
 <template>
-    <div class="mx-auto max-w-3xl">
+    <div class="w-full">
         <LoadError v-if="loadError" :message="loadError" @retry="load" />
         <header class="mb-4 flex items-end justify-between">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight text-ink-strong">错题本</h1>
-                <p class="mt-1 text-sm text-ink-muted">
+                <h1 class="text-3xl font-semibold tracking-tight text-ink-strong">错题本</h1>
+                <p class="mt-2 text-base text-ink-muted">
                     {{ date ? `${dateLabel} 当天做错的题` : '最后一次作答仍未满分的题；答对后自动移出' }}
                 </p>
             </div>
@@ -56,8 +56,8 @@
             </RouterLink>
         </div>
 
-        <div v-else class="space-y-3">
-            <article v-for="row in rows" :key="row.id" class="rounded-xl border border-line bg-surface p-4">
+        <div v-else class="grid gap-4 xl:grid-cols-2">
+            <article v-for="row in rows" :key="row.id" class="rounded-2xl border border-line bg-surface p-6">
                 <div class="flex items-start justify-between gap-4">
                     <div class="min-w-0">
                         <div class="mb-2 flex flex-wrap items-center gap-2">
@@ -65,7 +65,7 @@
                             <span v-if="row.knowledgeId" class="text-xs text-ink-muted">知识点 #{{ row.knowledgeId }}</span>
                             <SourceTag v-if="row.materialId" type="PPT" />
                         </div>
-                        <p class="text-sm leading-relaxed text-ink">{{ row.stem }}</p>
+                        <p class="text-base leading-relaxed text-ink">{{ row.stem }}</p>
                     </div>
                     <div class="flex shrink-0 items-center gap-2">
                         <RouterLink
