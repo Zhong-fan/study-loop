@@ -236,12 +236,17 @@ export interface CalendarDay {
     wrongCount: number;
 }
 
-export interface DailyWrongQuestion {
+export interface DailyQuestion {
     attemptId: number;
     questionId: number;
     stem: string;
     type: QuestionType;
+    options: string[];
+    answer: string[];
+    analysis?: string | null;
     score: number;
+    correct: boolean;
+    costMs: number;
     answeredAt: string;
 }
 
@@ -251,5 +256,6 @@ export interface DailyStats {
     correctCount: number;
     wrongCount: number;
     accuracy: number;
-    wrongQuestions: DailyWrongQuestion[];
+    totalCostMs: number;
+    questions: DailyQuestion[];
 }

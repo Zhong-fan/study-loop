@@ -7,7 +7,7 @@
                 class="text-sm text-ink-muted outline-none hover:text-ink"
                 @click="exit"
             >
-                ← 概览
+                ← 首页
             </button>
             <div class="flex items-center gap-3">
                 <select
@@ -56,7 +56,7 @@
                     class="rounded-md border border-line px-4 py-2 text-sm text-ink hover:bg-surface-2"
                     @click="router.push('/dashboard')"
                 >
-                    返回概览
+                    返回首页
                 </button>
             </div>
         </section>
@@ -80,7 +80,7 @@
                     class="rounded-md border border-line px-4 py-2 text-sm text-ink hover:bg-surface-2"
                     @click="router.push('/dashboard')"
                 >
-                    返回概览
+                    返回首页
                 </button>
             </div>
         </section>

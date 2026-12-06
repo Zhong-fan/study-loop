@@ -259,7 +259,7 @@ onMounted(() => {
 onBeforeUnmount(() => window.removeEventListener('resize', measureNav));
 
 const ALL_NAV_ITEMS: { to: string; label: string; icon: Component }[] = [
-    { to: '/dashboard', label: '概览', icon: LayoutDashboardIcon },
+    { to: '/dashboard', label: '首页', icon: LayoutDashboardIcon },
     { to: '/practice', label: '做题', icon: ZapIcon },
     { to: '/questions', label: '题库', icon: ArchiveIcon },
     { to: '/wrong-book', label: '错题', icon: TriangleAlertIcon },

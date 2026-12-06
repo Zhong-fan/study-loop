@@ -6,9 +6,12 @@ import com.studyloop.common.result.ErrorCode;
 import com.studyloop.common.result.Result;
 import com.studyloop.practice.client.InsightClient;
 import com.studyloop.practice.mapper.StatsMapper;
+import com.studyloop.practice.mapper.projection.DailyQuestionRow;
 import com.studyloop.practice.service.StatsService;
+import com.studyloop.practice.util.JsonConverter;
 import com.studyloop.practice.util.StreakCalculator;
 import com.studyloop.practice.vo.CalendarDayVO;
+import com.studyloop.practice.vo.DailyQuestionVO;
 import com.studyloop.practice.vo.DailyStatsVO;
 import com.studyloop.practice.vo.StatsOverviewVO;
 import com.studyloop.practice.vo.TrendPointVO;
@@ -21,6 +24,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -127,7 +131,23 @@ public class StatsServiceImpl implements StatsService {
             summary = new DailyStatsVO();
             summary.setDate(day);
         }
-        summary.setWrongQuestions(statsMapper.dailyWrong(userId, day, courseId));
+        List<DailyQuestionVO> questions = new ArrayList<>();
+        for (DailyQuestionRow row : statsMapper.dailyQuestions(userId, day, courseId)) {
+            DailyQuestionVO item = new DailyQuestionVO();
+            item.setAttemptId(row.getAttemptId());
+            item.setQuestionId(row.getQuestionId());
+            item.setStem(row.getStem());
+            item.setType(row.getType());
+            item.setOptions(JsonConverter.toList(row.getOptions()));
+            item.setAnswer(JsonConverter.toList(row.getAnswer()));
+            item.setAnalysis(row.getAnalysis());
+            item.setScore(row.getScore());
+            item.setCorrect(row.getScore() != null && row.getScore() >= 1);
+            item.setCostMs(row.getCostMs());
+            item.setAnsweredAt(row.getAnsweredAt());
+            questions.add(item);
+        }
+        summary.setQuestions(questions);
         summary.setAccuracy(summary.getReviewCount() == 0
                 ? 0.0 : (double) summary.getCorrectCount() / summary.getReviewCount());
         return summary;

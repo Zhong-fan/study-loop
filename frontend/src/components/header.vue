@@ -8,7 +8,7 @@
                 class="nav-item link-underline"
                 :class="{ active: route.path === '/dashboard' }"
             >
-                概览
+                首页
             </router-link>
             <router-link
                 to="/practice"
@@ -60,7 +60,7 @@
                 </button>
                 <template #dropdown>
                     <el-dropdown-menu>
-                        <el-dropdown-item command="dashboard">概览</el-dropdown-item>
+                        <el-dropdown-item command="dashboard">首页</el-dropdown-item>
                         <el-dropdown-item command="tools">资料与工具</el-dropdown-item>
                         <el-dropdown-item divided command="loginout">退出登录</el-dropdown-item>
                     </el-dropdown-menu>
