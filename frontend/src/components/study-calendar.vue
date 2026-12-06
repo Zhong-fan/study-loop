@@ -289,9 +289,9 @@ onMounted(loadMonth);
     flex-direction: column;
     min-height: calc(100vh - 11rem);
     border: 1px solid var(--color-line);
-    border-radius: 14px;
+    border-radius: 16px;
     background: var(--color-surface);
-    padding: 20px;
+    padding: 24px 28px;
 }
 .calendar-header {
     display: flex;
@@ -302,11 +302,10 @@ onMounted(loadMonth);
     border-bottom: 1px solid var(--color-line-soft);
 }
 .calendar-title {
-    margin-top: 3px;
     color: var(--color-ink-strong);
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-size: clamp(20px, 1.5vw, 28px);
+    font-weight: 650;
+    letter-spacing: -0.02em;
 }
 .month-nav {
     display: flex;
@@ -316,8 +315,8 @@ onMounted(loadMonth);
 }
 .icon-button {
     display: grid;
-    width: 28px;
-    height: 28px;
+    width: 36px;
+    height: 36px;
     place-items: center;
     border: 1px solid var(--color-line);
     border-radius: 7px;
@@ -328,11 +327,15 @@ onMounted(loadMonth);
     background: var(--color-surface-2);
     color: var(--color-ink);
 }
+.icon-button svg {
+    width: 19px;
+    height: 19px;
+}
 .month-label {
-    min-width: 88px;
+    min-width: 122px;
     color: var(--color-ink);
-    font-size: 12px;
-    font-weight: 600;
+    font-size: clamp(13px, 1vw, 16px);
+    font-weight: 650;
     text-align: center;
 }
 .calendar-month {
@@ -350,20 +353,20 @@ onMounted(loadMonth);
     gap: 6px;
 }
 .weekdays {
-    margin-bottom: 4px;
-    color: var(--color-ink-subtle);
-    font-size: 9px;
+    margin-bottom: 8px;
+    color: var(--color-ink-muted);
+    font-size: clamp(11px, 0.9vw, 15px);
     font-weight: 600;
     letter-spacing: 0.08em;
     text-align: center;
 }
 .calendar-blank {
-    min-height: 64px;
+    min-height: clamp(78px, 9vh, 118px);
 }
 .calendar-day {
     position: relative;
     display: flex;
-    min-height: 64px;
+    min-height: clamp(78px, 9vh, 118px);
     flex-direction: column;
     align-items: center;
     justify-content: center;
@@ -385,7 +388,7 @@ onMounted(loadMonth);
 }
 .day-number {
     color: var(--color-ink-muted);
-    font-size: 14px;
+    font-size: clamp(16px, 1.25vw, 23px);
     font-weight: 500;
     line-height: 1;
 }
@@ -394,13 +397,13 @@ onMounted(loadMonth);
     font-weight: 700;
 }
 .calendar-face {
-    font-size: 25px;
+    font-size: clamp(34px, 2.8vw, 54px);
     line-height: 1;
 }
 .calendar-bar {
     display: flex;
-    width: 52%;
-    height: 4px;
+    width: 62%;
+    height: 6px;
     overflow: hidden;
     border-radius: 999px;
     background: var(--color-line-soft);
@@ -417,20 +420,20 @@ onMounted(loadMonth);
 }
 .wrong-dot {
     position: absolute;
-    top: 5px;
-    right: 7px;
-    width: 4px;
-    height: 4px;
+    top: 8px;
+    right: 10px;
+    width: 7px;
+    height: 7px;
     border-radius: 999px;
     background: #df7b61;
 }
 .calendar-foot {
     display: flex;
     align-items: center;
-    gap: 14px;
-    margin-top: 10px;
-    color: var(--color-ink-subtle);
-    font-size: 9px;
+    gap: 16px;
+    margin-top: 14px;
+    color: var(--color-ink-muted);
+    font-size: clamp(11px, 0.9vw, 14px);
 }
 .calendar-foot > span {
     display: inline-flex;
@@ -438,12 +441,12 @@ onMounted(loadMonth);
     gap: 4px;
 }
 .legend-face {
-    font-size: 12px;
+    font-size: 16px;
 }
 .legend-bar {
     display: inline-flex;
-    width: 18px;
-    height: 3px;
+    width: 24px;
+    height: 5px;
     overflow: hidden;
     border-radius: 999px;
 }
@@ -634,13 +637,25 @@ onMounted(loadMonth);
         min-height: 0;
     }
     .calendar-day {
-        min-height: 48px;
+        min-height: 52px;
     }
     .calendar-blank {
-        min-height: 48px;
+        min-height: 52px;
     }
     .calendar-face {
-        font-size: 17px;
+        font-size: 26px;
+    }
+    .calendar-title {
+        font-size: 18px;
+    }
+    .month-label {
+        min-width: 0;
+    }
+    .weekdays {
+        font-size: 10px;
+    }
+    .day-number {
+        font-size: 15px;
     }
     .day-modal {
         max-height: 92vh;
