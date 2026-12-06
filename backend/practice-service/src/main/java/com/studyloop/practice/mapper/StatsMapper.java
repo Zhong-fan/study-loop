@@ -2,7 +2,7 @@ package com.studyloop.practice.mapper;
 
 import com.studyloop.practice.vo.CalendarDayVO;
 import com.studyloop.practice.vo.DailyStatsVO;
-import com.studyloop.practice.vo.DailyWrongVO;
+import com.studyloop.practice.mapper.projection.DailyQuestionRow;
 import com.studyloop.practice.vo.TrendPointVO;
 import com.studyloop.practice.vo.WeakChapterVO;
 import org.apache.ibatis.annotations.Mapper;
@@ -96,7 +96,8 @@ public interface StatsMapper {
     @Select("SELECT #{date} AS date, "
             + "       COUNT(*) AS reviewCount, "
             + "       SUM(CASE WHEN a.score >= 1 THEN 1 ELSE 0 END) AS correctCount, "
-            + "       SUM(CASE WHEN a.score < 1 THEN 1 ELSE 0 END) AS wrongCount "
+            + "       SUM(CASE WHEN a.score < 1 THEN 1 ELSE 0 END) AS wrongCount, "
+            + "       COALESCE(SUM(a.cost_ms), 0) AS totalCostMs "
             + "FROM attempt a JOIN question q ON q.id = a.question_id "
             + "WHERE a.user_id = #{userId} AND q.deleted = 0 AND q.review_status = 'ACCEPTED' "
             + "AND (#{courseId} IS NULL OR q.course_id = #{courseId}) "
@@ -105,15 +106,16 @@ public interface StatsMapper {
                               @Param("date") LocalDate date,
                               @Param("courseId") Long courseId);
 
-    /** 某一天做错的题；部分得分也算错，前端会显示得分。 */
-    @Select("SELECT a.id AS attemptId, a.question_id AS questionId, q.stem, q.type, a.score, "
+    /** 某一天全部作答，带题目展开所需字段。 */
+    @Select("SELECT a.id AS attemptId, a.question_id AS questionId, q.stem, q.type, "
+            + "       q.options, q.answer, q.analysis, a.score, a.cost_ms AS costMs, "
             + "       a.answered_at AS answeredAt "
             + "FROM attempt a JOIN question q ON q.id = a.question_id "
             + "WHERE a.user_id = #{userId} AND q.deleted = 0 AND q.review_status = 'ACCEPTED' "
             + "AND (#{courseId} IS NULL OR q.course_id = #{courseId}) "
-            + "AND DATE(a.answered_at) = #{date} AND a.score < 1 "
+            + "AND DATE(a.answered_at) = #{date} "
             + "ORDER BY a.answered_at DESC, a.id DESC")
-    List<DailyWrongVO> dailyWrong(@Param("userId") Long userId,
-                                  @Param("date") LocalDate date,
-                                  @Param("courseId") Long courseId);
+    List<DailyQuestionRow> dailyQuestions(@Param("userId") Long userId,
+                                           @Param("date") LocalDate date,
+                                           @Param("courseId") Long courseId);
 }

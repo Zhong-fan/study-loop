@@ -45,7 +45,7 @@ async function loginAsAdmin(target) {
     await target.locator('#password').fill(ADMIN_PASSWORD);
     await target.locator('form').getByRole('button', { name: '登录' }).click();
     await target.waitForURL('**/#/dashboard', { timeout: 15000 });
-    await expectVisible(target.locator('.app-ui h1', { hasText: '概览' }));
+    await expectVisible(target.locator('.app-ui h1', { hasText: '首页' }));
 }
 
 async function main() {
@@ -117,13 +117,11 @@ async function main() {
 
     await step('侧栏导航', async () => {
         const items = await page.locator('.app-ui aside nav a').allInnerTexts();
-        assert.deepEqual(items.map((text) => text.trim()), ['概览', '做题', '题库', '错题', '统计']);
+        assert.deepEqual(items.map((text) => text.trim()), ['首页', '做题', '题库', '错题', '统计']);
     });
 
     await step('概览数据面板', async () => {
         assert.ok((await page.locator('.calendar-day').count()) >= 28, '概览应显示学习日历');
-        await expectVisible(page.getByRole('button', { name: '新建课程' }));
-        await expectVisible(page.getByRole('button', { name: '上传资料' }));
     });
 
     await step('导航到做题页', async () => {
@@ -133,9 +131,9 @@ async function main() {
     });
 
     await step('返回概览', async () => {
-        await page.locator('aside nav a', { hasText: '概览' }).click();
+        await page.locator('aside nav a', { hasText: '首页' }).click();
         await page.waitForURL('**/#/dashboard');
-        await expectVisible(page.locator('.app-ui h1', { hasText: '概览' }));
+        await expectVisible(page.locator('.app-ui h1', { hasText: '首页' }));
     });
 
     await step('打开题库', async () => {

@@ -26,7 +26,7 @@ const routes: RouteRecordRaw[] = [
             {
                 path: '/dashboard',
                 name: 'dashboard',
-                meta: { title: '概览' },
+                meta: { title: '首页' },
                 component: () => import('../views/dashboard.vue')
             },
             {
