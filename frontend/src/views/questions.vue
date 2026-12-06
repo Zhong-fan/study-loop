@@ -17,56 +17,79 @@
             </div>
         </header>
 
-        <section class="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-4">
-            <el-select v-model="filter.courseId" placeholder="全部课程" clearable size="large" style="width: 240px">
-                <el-option v-for="c in courses" :key="c.id" :label="c.name" :value="c.id" />
-            </el-select>
-            <el-select v-model="filter.type" placeholder="全部题型" clearable size="large" style="width: 160px">
-                <el-option v-for="t in types" :key="t.value" :label="t.label" :value="t.value" />
-            </el-select>
-            <el-button size="large" @click="load">查询</el-button>
-            <span class="ml-auto text-sm text-ink-muted">第 {{ page }} 页 · 每页 {{ size }} 题</span>
+        <section class="course-filter">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <p class="filter-kicker">COURSE</p>
+                    <h2 class="filter-title">选择课程</h2>
+                </div>
+                <span class="text-sm text-ink-muted">第 {{ page }} 页 · 每页 {{ size }} 题</span>
+            </div>
+
+            <div class="course-chips">
+                <button type="button" class="filter-chip" :class="{ active: filter.courseId === null }" @click="selectCourse(null)">
+                    全部课程
+                </button>
+                <button
+                    v-for="c in courses"
+                    :key="c.id"
+                    type="button"
+                    class="filter-chip"
+                    :class="{ active: filter.courseId === c.id }"
+                    @click="selectCourse(c.id)"
+                >{{ c.name }}</button>
+            </div>
+
+            <div class="type-row">
+                <span class="type-label">题型</span>
+                <button type="button" class="type-chip" :class="{ active: filter.type === null }" @click="selectType(null)">全部</button>
+                <button
+                    v-for="t in types"
+                    :key="t.value"
+                    type="button"
+                    class="type-chip"
+                    :class="{ active: filter.type === t.value }"
+                    @click="selectType(t.value)"
+                >{{ t.label }}</button>
+            </div>
         </section>
 
         <div class="overflow-hidden rounded-2xl border border-line bg-surface">
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[1000px] text-base">
+                <table class="w-full min-w-[900px] text-base">
                     <thead class="bg-surface-2 text-sm text-ink-muted">
                         <tr>
-                            <th class="min-w-[420px] px-5 py-4 text-left font-medium">题干</th>
-                            <th class="w-24 px-4 py-4 text-left font-medium">题型</th>
-                            <th class="w-32 px-4 py-4 text-left font-medium">来源</th>
-                            <th class="w-20 px-4 py-4 text-left font-medium">难度</th>
-                            <th class="w-44 px-4 py-4 text-left font-medium">创建时间</th>
-                            <th class="w-28 px-4 py-4 font-medium">认知</th>
-                            <th class="w-36 px-5 py-4 text-right font-medium">操作</th>
+                            <th class="px-6 py-5 text-left font-medium">题目</th>
+                            <th class="w-56 px-5 py-5 text-left font-medium">课程</th>
+                            <th class="w-44 px-6 py-5 text-right font-medium">操作</th>
                         </tr>
                     </thead>
                     <transition-group name="row-move" tag="tbody">
-                        <tr v-for="row in rows" :key="row.id" class="border-t border-line-soft transition-colors hover:bg-surface-2/60">
-                            <td class="max-w-[720px] whitespace-normal px-5 py-5 text-base leading-7 text-ink">{{ row.stem }}</td>
-                            <td class="px-4 py-5">
-                                <span class="rounded-full bg-brand-soft px-3 py-1 text-sm text-ink-blue">{{ typeText(row.type) }}</span>
+                        <tr v-for="row in rows" :key="row.id" class="border-t border-line-soft transition-colors hover:bg-surface-2/50">
+                            <td class="px-6 py-6">
+                                <p class="question-stem-text">{{ row.stem }}</p>
+                                <div class="question-meta-line">
+                                    <span class="meta-type">{{ typeText(row.type) }}</span>
+                                    <span>难度 {{ row.difficulty ?? '—' }}</span>
+                                    <span>认知 {{ bloomText(row.bloom) }}</span>
+                                    <span>{{ row.createdAt }}</span>
+                                    <SourceTag :type="row.materialId ? 'PPT' : 'MANUAL'" />
+                                </div>
                             </td>
-                            <td class="px-4 py-5 text-sm text-ink-muted">
-                                <SourceTag :type="row.materialId ? 'PPT' : 'MANUAL'" />
-                            </td>
-                            <td class="px-4 py-5 text-sm text-ink-muted">{{ row.difficulty }}</td>
-                            <td class="px-4 py-5 text-sm text-ink-muted">{{ row.createdAt }}</td>
-                            <td class="px-4 py-5 text-sm text-ink-muted">
-                                <span class="rounded-full bg-surface-2 px-3 py-1">{{ bloomText(row.bloom) }}</span>
-                            </td>
-                            <td class="px-5 py-5 text-right">
-                                <button type="button" class="mr-3 whitespace-nowrap text-sm text-brand hover:underline" @click="openEdit(row)">编辑</button>
-                                <button type="button" class="whitespace-nowrap text-sm text-danger hover:underline" @click="remove(row)">删除</button>
+                            <td class="px-5 py-6 align-top text-base text-ink">{{ courseName(row.courseId) }}</td>
+                            <td class="px-6 py-6 text-right align-top">
+                                <div class="flex justify-end gap-2">
+                                    <button type="button" class="action-button" @click="openEdit(row)">编辑</button>
+                                    <button type="button" class="action-button action-delete" @click="remove(row)">删除</button>
+                                </div>
                             </td>
                         </tr>
                         <tr v-if="!rows.length" key="empty">
-                            <td colspan="7" class="px-4 py-16 text-center text-base text-ink-muted">
+                            <td colspan="3" class="px-4 py-20 text-center text-base text-ink-muted">
                                 <p>题库还是空的</p>
-                                <div class="mt-3 flex justify-center gap-2">
-                                    <button type="button" class="rounded-md bg-brand px-3 py-1.5 text-xs text-white" @click="openCreate()">新建题目</button>
-                                    <button type="button" class="rounded-md border border-line px-3 py-1.5 text-xs text-ink" @click="router.push('/ai')">用 AI 出题</button>
+                                <div class="mt-4 flex justify-center gap-3">
+                                    <button type="button" class="rounded-md bg-brand px-4 py-2 text-sm text-white" @click="openCreate()">新建题目</button>
+                                    <button type="button" class="rounded-md border border-line px-4 py-2 text-sm text-ink" @click="router.push('/ai')">用 AI 出题</button>
                                 </div>
                             </td>
                         </tr>
@@ -272,6 +295,20 @@ const activeFilterText = computed(() => {
     const type = types.find((t: any) => t.value === filter.type)?.label;
     return [course, type].filter(Boolean).join(' · ') || '全部题目';
 });
+
+const courseName = (id: number) => courses.value.find((c: any) => c.id === id)?.name || `课程 #${id}`;
+
+const selectCourse = (courseId: number | null) => {
+    filter.courseId = courseId;
+    page.value = 1;
+    load();
+};
+
+const selectType = (type: string | null) => {
+    filter.type = type;
+    page.value = 1;
+    load();
+};
 
 const importVisible = ref(false);
 const importCourseId = ref<number | null>(null);
@@ -553,6 +590,133 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.course-filter {
+    margin-bottom: 18px;
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+    background: var(--color-surface);
+    padding: 20px 22px;
+}
+.filter-kicker {
+    color: var(--color-brand);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+}
+.filter-title {
+    margin-top: 4px;
+    color: var(--color-ink-strong);
+    font-size: 18px;
+    font-weight: 650;
+}
+.course-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+}
+.filter-chip {
+    height: 40px;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-surface);
+    padding: 0 16px;
+    color: var(--color-ink-muted);
+    font-size: 14px;
+    font-weight: 500;
+    transition: border-color 140ms, background 140ms, color 140ms;
+}
+.filter-chip:hover {
+    border-color: color-mix(in srgb, var(--color-brand) 40%, var(--color-line));
+    color: var(--color-ink);
+}
+.filter-chip.active {
+    border-color: var(--color-brand);
+    background: var(--color-brand);
+    color: #fff;
+}
+.type-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin-top: 14px;
+    border-top: 1px solid var(--color-line-soft);
+    padding-top: 14px;
+}
+.type-label {
+    margin-right: 4px;
+    color: var(--color-ink-subtle);
+    font-size: 12px;
+    font-weight: 600;
+}
+.type-chip {
+    height: 30px;
+    border-radius: 999px;
+    padding: 0 12px;
+    color: var(--color-ink-muted);
+    font-size: 12px;
+}
+.type-chip:hover {
+    background: var(--color-surface-2);
+    color: var(--color-ink);
+}
+.type-chip.active {
+    background: var(--color-brand-soft);
+    color: var(--color-ink-blue);
+    font-weight: 600;
+}
+.question-stem-text {
+    display: -webkit-box;
+    max-width: 1080px;
+    overflow: hidden;
+    color: var(--color-ink-strong);
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.75;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+.question-meta-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+    color: var(--color-ink-muted);
+    font-size: 14px;
+}
+.question-meta-line > span {
+    white-space: nowrap;
+}
+.meta-type {
+    border-radius: 999px;
+    background: var(--color-brand-soft);
+    padding: 3px 10px;
+    color: var(--color-ink-blue);
+    font-size: 13px;
+    font-weight: 600;
+}
+.action-button {
+    height: 40px;
+    border: 1px solid var(--color-line);
+    border-radius: 9px;
+    padding: 0 17px;
+    color: var(--color-ink);
+    font-size: 14px;
+    font-weight: 500;
+}
+.action-button:hover {
+    border-color: var(--color-brand);
+    color: var(--color-brand);
+}
+.action-button.action-delete {
+    color: var(--color-danger);
+}
+.action-button.action-delete:hover {
+    border-color: var(--color-danger);
+    background: var(--color-danger-soft);
+}
 .import-file {
     display: block;
     width: 100%;
