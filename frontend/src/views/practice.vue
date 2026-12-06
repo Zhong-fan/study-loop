@@ -1,15 +1,16 @@
 <template>
     <div class="practice practice-page w-full">
+        <Teleport to="#page-title-slot">
+            <button v-if="stage !== 'course'" type="button" class="header-back-button" @click="backFromHeader">
+                <ArrowLeftIcon class="size-4" />
+                {{ headerBackLabel }}
+            </button>
+        </Teleport>
+
         <LoadError v-if="loadError" :message="loadError" @retry="reload" />
 
         <!-- 1. 先选课程 -->
         <section v-if="stage === 'course'" class="stage">
-            <header class="stage-head">
-                <p class="stage-eyebrow">PRACTICE</p>
-                <h1 class="stage-title">从哪门课开始？</h1>
-                <p class="stage-subtitle">先选课程，再决定按章节练，还是让系统随机抽一组题。</p>
-            </header>
-
             <div v-if="loadingCourses" class="course-grid">
                 <div v-for="i in 4" :key="i" class="h-44 animate-pulse rounded-2xl border border-line bg-surface"></div>
             </div>
@@ -22,10 +23,12 @@
                     class="course-card group"
                     @click="chooseCourse(course)"
                 >
-                    <span class="course-no">{{ String(i + 1).padStart(2, '0') }}</span>
-                    <div class="min-w-0 flex-1">
+                    <div class="course-card-top">
+                        <span class="course-no">{{ String(i + 1).padStart(2, '0') }}</span>
                         <h2 class="course-name">{{ course.name }}</h2>
-                        <p class="course-desc">{{ course.description || '进入课程，按章节练习或随机复习。' }}</p>
+                    </div>
+                    <div class="course-tags">
+                        <span v-for="tag in courseTags(course)" :key="tag" class="course-tag">{{ tag }}</span>
                     </div>
                     <span class="course-enter">
                         进入课程
@@ -44,17 +47,6 @@
 
         <!-- 2. 选章节 / 自主复习 -->
         <section v-else-if="stage === 'chapter'" class="stage">
-            <button type="button" class="back-link" @click="backToCourses">
-                <ArrowLeftIcon class="size-4" />
-                全部课程
-            </button>
-
-            <header class="stage-head">
-                <p class="stage-eyebrow">COURSE</p>
-                <h1 class="stage-title">{{ selectedCourse?.name }}</h1>
-                <p class="stage-subtitle">选一个章节做针对练习，或者直接开始自主复习。</p>
-            </header>
-
             <button type="button" class="autonomous-card group" @click="startAutonomous">
                 <span class="autonomous-icon"><ShuffleIcon class="size-7" /></span>
                 <div class="min-w-0 flex-1 text-left">
@@ -100,10 +92,6 @@
         <!-- 3. 答题会话 -->
         <section v-else class="stage session-stage">
             <header class="session-head">
-                <button type="button" class="back-link" @click="leaveSession">
-                    <ArrowLeftIcon class="size-4" />
-                    {{ sessionMode === 'SINGLE' ? '返回错题本' : '退出练习' }}
-                </button>
                 <div class="session-crumb">
                     <span>{{ selectedCourse?.name || '错题重练' }}</span>
                     <span v-if="sessionChapter" class="text-ink-subtle">/</span>
@@ -243,7 +231,7 @@
                             <div v-if="result" class="result-box" :class="resultTone">
                                 <div class="flex items-baseline justify-between gap-3">
                                     <b>{{ result.score >= 1 ? '回答正确' : result.score > 0 ? '部分正确' : '回答错误' }}</b>
-                                    <span v-if="result.nextDueDate" class="text-sm font-normal text-ink-muted">下次 {{ result.nextDueDate }}</span>
+                                    <span v-if="result.nextDueDate" class="text-sm font-normal text-ink-muted">下次 {{ relativeDue(result.nextDueDate) }}</span>
                                 </div>
                                 <p>正确答案：{{ (result.correctAnswer || []).join('、') || '—' }}</p>
                                 <p v-if="result.analysis">解析：{{ result.analysis }}</p>
@@ -351,6 +339,41 @@ const finished = computed(() => questions.value.length > 0 && index.value >= que
 const singleQuestionId = computed(() => Number(route.query.questionId || 0));
 const isChoice = computed(() => ['SINGLE', 'MULTIPLE', 'JUDGE'].includes(current.value?.type));
 const isObjective = computed(() => ['SINGLE', 'MULTIPLE', 'JUDGE', 'BLANK'].includes(current.value?.type));
+const headerBackLabel = computed(() => {
+    if (stage.value === 'chapter') return '全部课程';
+    return sessionMode.value === 'SINGLE' ? '返回错题本' : '退出练习';
+});
+
+const backFromHeader = () => {
+    if (stage.value === 'chapter') {
+        backToCourses();
+        return;
+    }
+    leaveSession();
+};
+
+const courseTags = (course: Course) => {
+    const text = course.description || '';
+    const tags: string[] = [];
+    if (/真实|本地/.test(text)) tags.push('真实课件');
+    if (/PPT/i.test(text)) tags.push('PPT');
+    if (/AI/i.test(text)) tags.push('AI 抽取');
+    if (!tags.length) tags.push('课程资料');
+    return Array.from(new Set(tags)).slice(0, 3);
+};
+
+const relativeDue = (value: string) => {
+    const date = new Date(`${value.slice(0, 10)}T00:00:00`);
+    if (Number.isNaN(date.getTime())) return value;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const days = Math.round((date.getTime() - today.getTime()) / 86400000);
+    if (days <= 0) return '今天';
+    if (days === 1) return '明天';
+    if (days === 2) return '后天';
+    return `${days} 天后`;
+};
+
 const modeLabel = computed(() => {
     if (sessionMode.value === 'SINGLE') return '错题重练';
     if (sessionMode.value === 'CHAPTER') return '章节练习';
@@ -668,6 +691,17 @@ watch(() => route.query.questionId, async (value) => {
     width: 100%;
     padding: 10px 4px 40px;
 }
+.header-back-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-ink-muted);
+    font-size: 14px;
+    white-space: nowrap;
+}
+.header-back-button:hover {
+    color: var(--color-ink);
+}
 .stage-head {
     margin-bottom: 30px;
 }
@@ -698,14 +732,20 @@ watch(() => route.query.questionId, async (value) => {
 .course-card {
     display: flex;
     min-height: 190px;
-    align-items: flex-start;
-    gap: 20px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
     border: 1px solid var(--color-line);
     border-radius: 18px;
     background: var(--color-surface);
     padding: 26px;
     text-align: left;
     transition: border-color 160ms, box-shadow 160ms, transform 160ms;
+}
+.course-card-top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
 }
 .course-card:hover {
     border-color: color-mix(in srgb, var(--color-brand) 45%, var(--color-line));
@@ -732,36 +772,29 @@ watch(() => route.query.questionId, async (value) => {
     letter-spacing: -0.02em;
     line-height: 1.25;
 }
-.course-desc {
-    display: -webkit-box;
-    margin-top: 9px;
-    overflow: hidden;
+.course-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.course-tag {
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    padding: 3px 8px;
     color: var(--color-ink-muted);
-    font-size: 13px;
-    line-height: 1.7;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
+    font-size: 11px;
+    line-height: 1.4;
 }
 .course-enter {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    margin-top: auto;
     align-self: flex-end;
     color: var(--color-brand);
     font-size: 12px;
     font-weight: 650;
     white-space: nowrap;
-}
-.back-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 24px;
-    color: var(--color-ink-muted);
-    font-size: 13px;
-}
-.back-link:hover {
-    color: var(--color-ink);
 }
 .autonomous-card {
     display: flex;
@@ -902,10 +935,6 @@ watch(() => route.query.questionId, async (value) => {
     align-items: center;
     gap: 18px;
     padding-bottom: 14px;
-}
-.session-head .back-link {
-    margin-bottom: 0;
-    flex: none;
 }
 .session-crumb {
     display: flex;
@@ -1275,7 +1304,7 @@ watch(() => route.query.questionId, async (value) => {
         padding: 20px;
     }
     .course-enter {
-        margin-left: 68px;
+        margin-left: 0;
     }
     .autonomous-count {
         display: none;
