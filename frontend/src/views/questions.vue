@@ -30,7 +30,7 @@
 
         <div class="overflow-hidden rounded-2xl border border-line bg-surface">
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[1180px] text-base">
+                <table class="w-full min-w-[1000px] text-base">
                     <thead class="bg-surface-2 text-sm text-ink-muted">
                         <tr>
                             <th class="min-w-[420px] px-5 py-4 text-left font-medium">题干</th>
@@ -39,8 +39,7 @@
                             <th class="w-20 px-4 py-4 text-left font-medium">难度</th>
                             <th class="w-44 px-4 py-4 text-left font-medium">创建时间</th>
                             <th class="w-28 px-4 py-4 font-medium">认知</th>
-                            <th class="w-28 px-4 py-4 font-medium">审核</th>
-                            <th class="w-48 px-5 py-4 text-right font-medium">操作</th>
+                            <th class="w-36 px-5 py-4 text-right font-medium">操作</th>
                         </tr>
                     </thead>
                     <transition-group name="row-move" tag="tbody">
@@ -57,30 +56,13 @@
                             <td class="px-4 py-5 text-sm text-ink-muted">
                                 <span class="rounded-full bg-surface-2 px-3 py-1">{{ bloomText(row.bloom) }}</span>
                             </td>
-                            <td class="px-4 py-5">
-                                <span class="rounded-full px-3 py-1 text-sm" :class="row.reviewStatus === 'PENDING' ? 'bg-warn-soft text-warn' : row.reviewStatus === 'REJECTED' ? 'bg-danger-soft text-danger' : 'bg-ok-soft text-ok'">
-                                    {{ reviewText(row.reviewStatus) }}
-                                </span>
-                            </td>
                             <td class="px-5 py-5 text-right">
-                                <button
-                                    v-if="['SHORT', 'COMPOSITE', 'SUBJECTIVE'].includes(row.type)"
-                                    type="button"
-                                    class="mr-3 whitespace-nowrap text-sm text-warn hover:underline"
-                                    @click="openGrade(row)"
-                                >
-                                    AI 判分
-                                </button>
-                                <template v-if="row.reviewStatus === 'PENDING'">
-                                    <button type="button" class="mr-3 whitespace-nowrap text-sm text-ok hover:underline" @click="review(row, 'ACCEPTED')">通过</button>
-                                    <button type="button" class="mr-3 whitespace-nowrap text-sm text-danger hover:underline" @click="review(row, 'REJECTED')">拒绝</button>
-                                </template>
                                 <button type="button" class="mr-3 whitespace-nowrap text-sm text-brand hover:underline" @click="openEdit(row)">编辑</button>
                                 <button type="button" class="whitespace-nowrap text-sm text-danger hover:underline" @click="remove(row)">删除</button>
                             </td>
                         </tr>
                         <tr v-if="!rows.length" key="empty">
-                            <td colspan="8" class="px-4 py-16 text-center text-base text-ink-muted">
+                            <td colspan="7" class="px-4 py-16 text-center text-base text-ink-muted">
                                 <p>题库还是空的</p>
                                 <div class="mt-3 flex justify-center gap-2">
                                     <button type="button" class="rounded-md bg-brand px-3 py-1.5 text-xs text-white" @click="openCreate()">新建题目</button>
@@ -203,41 +185,6 @@
             </template>
         </el-dialog>
 
-        <el-dialog v-model="gradeVisible" title="AI 判分（按评分点）" width="800px">
-            <p class="grade-stem">{{ gradeQuestion?.stem }}</p>
-            <el-input
-                v-model="gradeAnswer"
-                type="textarea"
-                :rows="5"
-                placeholder="把学生的作答粘贴进来"
-            />
-            <div class="grade-actions">
-                <el-button type="primary" :loading="grading" :disabled="!gradeAnswer.trim()" @click="submitGrade">
-                    开始判分
-                </el-button>
-            </div>
-
-            <div v-if="gradeResult" class="grade-result">
-                <el-alert
-                    :type="gradeResult.score >= 0.6 ? 'success' : gradeResult.score > 0 ? 'warning' : 'error'"
-                    :closable="false"
-                    :title="`得分 ${Math.round((gradeResult.score || 0) * 100)} 分`"
-                    :description="gradeResult.comment"
-                />
-                <el-table :data="gradeResult.points || []" size="small" class="grade-points" empty-text="本次没有返回要点明细">
-                    <el-table-column prop="point" label="评分点" min-width="260" />
-                    <el-table-column label="是否命中" width="100">
-                        <template #default="{ row }">
-                            <el-tag :type="row.hit ? 'success' : 'danger'" size="small">
-                                {{ row.hit ? '命中' : '未命中' }}
-                            </el-tag>
-                        </template>
-                    </el-table-column>
-                    <el-table-column prop="comment" label="说明" min-width="180" />
-                </el-table>
-            </div>
-        </el-dialog>
-
         <el-dialog v-model="importVisible" title="导入题目" width="620px">
             <el-form label-width="90px">
                 <el-form-item label="课程">
@@ -292,7 +239,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { downloadFile } from '@/utils/request';
-import { aiGradeQuestion, createQuestion, deleteQuestion, downloadQuestionTemplate, exportQuestions, getChapters, getCourses, getKnowledgeByChapter, getQuestion, getQuestions, generateQuestions, importQuestions, reviewQuestion, updateQuestion } from '@/api';
+import { createQuestion, deleteQuestion, downloadQuestionTemplate, exportQuestions, getChapters, getCourses, getKnowledgeByChapter, getQuestion, getQuestions, generateQuestions, importQuestions, updateQuestion } from '@/api';
 
 const route = useRoute();
 const router = useRouter();
@@ -403,12 +350,6 @@ const typeMap: Record<string, string> = {
 };
 const typeText = (t: string) => typeMap[t] || t;
 const bloomText = (b: string) => ({ REMEMBER: '识记', UNDERSTAND: '理解', APPLY: '应用', ANALYZE: '分析' } as any)[b] || '—';
-const reviewText = (s: string) => ({ PENDING: '待审', ACCEPTED: '通过', REJECTED: '拒绝' } as any)[s] || '通过';
-const review = async (row: any, status: 'ACCEPTED' | 'REJECTED') => {
-    await reviewQuestion(row.id, status);
-    ElMessage.success(status === 'ACCEPTED' ? '已通过' : '已拒绝');
-    await load();
-};
 
 const answerPlaceholder = computed(() => {
     if (form.type === 'SINGLE') return '例如：A';
@@ -451,7 +392,7 @@ const generate = async () => {
         const dist = Object.entries(result.types || {})
             .map(([type, n]) => `${typeText(type)} ${n}`)
             .join(' / ');
-        ElMessage.success(`生成 ${result.questions} 道待审核（${result.knowledge} 个知识点，失败 ${result.failed}）${dist ? ' · ' + dist : ''}`);
+        ElMessage.success(`生成 ${result.questions} 道题目（${result.knowledge} 个知识点，失败 ${result.failed}）${dist ? ' · ' + dist : ''}`);
         await load();
     } finally {
         generating.value = false;
@@ -488,30 +429,7 @@ const openCreate = (courseId?: number) => {
 };
 
 /** 编辑：先拉详情，把选项和答案还原成文本框里的写法 */
-const gradeVisible = ref(false);
-const gradeQuestion = ref<any>(null);
-const gradeAnswer = ref('');
-const gradeResult = ref<any>(null);
 const grading = ref(false);
-
-const openGrade = (row: any) => {
-    gradeQuestion.value = row;
-    gradeAnswer.value = '';
-    gradeResult.value = null;
-    gradeVisible.value = true;
-};
-
-const submitGrade = async () => {
-    if (!gradeQuestion.value) {
-        return;
-    }
-    grading.value = true;
-    try {
-        gradeResult.value = await aiGradeQuestion(gradeQuestion.value.id, gradeAnswer.value.trim());
-    } finally {
-        grading.value = false;
-    }
-};
 
 const openEdit = async (row: any) => {
     const detail = await getQuestion(row.id);
@@ -650,40 +568,4 @@ onMounted(async () => {
     gap: 4px;
 }
 
-.grade-stem {
-    margin: 0 0 12px;
-    font-weight: 600;
-}
-.grade-actions {
-    margin: 12px 0;
-}
-.grade-points {
-    margin-top: 12px;
-}
-.page {
-    padding: 20px;
-}
-.card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-.pager {
-    margin-top: 14px;
-    justify-content: flex-end;
-}
-.hint {
-    color: #909399;
-    font-size: 12px;
-    line-height: 1.6;
-}
-.source-tip {
-    margin-bottom: 16px;
-}
-.quote {
-    margin-top: 6px;
-    font-size: 12px;
-    color: #606266;
-    line-height: 1.6;
-}
 </style>
