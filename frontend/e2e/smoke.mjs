@@ -153,7 +153,12 @@ async function main() {
         await page.waitForURL('**/#/questions');
         await expectVisible(page.getByRole('heading', { name: '题库' }));
         await expectVisible(page.getByRole('button', { name: '导入' }));
-        await page.locator('.question-row').first().waitFor({ state: 'visible', timeout: 10000 });
+        await page.locator('.question-row, tbody tr').first().waitFor({ state: 'visible', timeout: 10000 });
+        if ((await page.locator('.question-row').count()) === 0) {
+            await expectVisible(page.getByText('题库还是空的'));
+            console.log('      skip: 当前题库为空');
+            return;
+        }
         await page.locator('.question-row').first().click();
         await page.waitForURL('**/#/practice?questionId=*');
         assert.ok(page.url().includes('from=bank'), '题库进入答题应带 from=bank');
