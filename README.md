@@ -38,7 +38,8 @@
   <a href="#开发">开发</a> •
   <a href="#常见问题">常见问题</a> •
   <a href="#贡献">贡献</a> •
-  <a href="#许可证">许可证</a>
+  <a href="#许可证">许可证</a> •
+  <a href="#致谢">致谢</a>
 </p>
 
 <p align="center">
@@ -414,6 +415,24 @@ CI 在同一个分支有新的推送时自动取消旧运行；PR 和 `main` 使
 ## 许可证
 
 MIT。详见 [LICENSE](LICENSE)。
+
+---
+
+## 致谢
+
+CMMR 建立在许多优秀开源项目和公开分享之上。以下列出主要依赖和参考对象；第三方改编与许可证说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+- **Spring Boot / Spring Cloud Alibaba（Nacos、Gateway、OpenFeign）**（Apache-2.0）—— 后端骨架、服务发现、网关与内部调用
+- **MyBatis-Plus**（Apache-2.0）—— 数据访问与映射
+- **MySQL 8 / Redis 7** —— 业务持久化与缓存
+- **Hutool / Apache POI / Knife4j / Lombok** —— 常用工具、Excel 导入、接口文档与样板代码
+- **Vue 3 / Vue Router / Pinia**（MIT）—— 前端框架、路由与状态管理
+- **Element Plus / Apache ECharts**（MIT / Apache-2.0）—— UI 组件与统计图表
+- **Tailwind CSS / Reka UI / Lucide / Vite**（按各自许可证）—— 样式、交互组件、图标与构建
+- **Playwright**（Apache-2.0）—— 端到端测试与截图验证
+- **[quizzy](https://github.com/hhh666hhh666/quizzy)**（MIT）—— Excel 题目导入与部分前端结构和视觉规则的参考
+
+也感谢所有持续维护这些开源项目、撰写文档、提交 issue 和分享工程实践的开发者。
 
 ---
 
