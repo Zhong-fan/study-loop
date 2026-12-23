@@ -87,7 +87,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
 ```
 
-至少填写下面这些值：
+本地启动必须填写以下 5 项：
 
 | 变量 | 说明 |
 |---|---|
@@ -96,9 +96,10 @@ notepad .env
 | `AI_CONFIG_SECRET` | 加密保存 AI Key 的密钥；未配置时 ai-service 拒绝启动 |
 | `MYSQL_ROOT_PASSWORD` | 本地 Docker MySQL 的 root 密码；后端服务也用它连接本地数据库 |
 | `ADMIN_PASSWORD` | 首次启动创建管理员账号时使用；至少 8 位，同时包含字母和数字 |
-| `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` | 仅在启用 MinIO 时填写；根目录 `.env` 必须与 Compose 配合使用 |
 
 `ADMIN_USERNAME` 默认是 `admin`。`ADMIN_PASSWORD` 未配置时不使用任何默认口令，`user-service` 会拒绝启动。AI 功能默认关闭；登录、建课、上传和资料管理不受影响。需要自动抽取知识点、出题或 AI 判分时，再配置 AI。
+
+`MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` 不是启动必需项，默认本地文件存储不需要填写；只有启用 MinIO profile 且把 `app.storage` 设为 `minio` 时才需要，并且仍通过根目录 `.env` 与 Compose 配合使用。
 
 ### 2. 启动中间件
 
