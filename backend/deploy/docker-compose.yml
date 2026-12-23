@@ -1,0 +1,93 @@
+# 只起中间件：MySQL / Nacos / Redis / Seata / MinIO
+# 五个 Java 服务在 IDEA 里启动，改代码不用重新打包
+#
+# 在仓库根目录启动：
+#   docker compose --env-file .env -f backend/deploy/docker-compose.yml up -d
+# 查看：
+#   docker compose --env-file .env -f backend/deploy/docker-compose.yml ps
+# MySQL 的 MYSQL_ROOT_PASSWORD 必须在仓库根目录 .env 中设置。
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: study-loop-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in repo-root .env}"
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 首次启动时按文件名顺序执行，自动建库建表
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+    healthcheck:
+      test: [ "CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent" ]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  nacos:
+    image: nacos/nacos-server:v2.3.2
+    container_name: study-loop-nacos
+    restart: unless-stopped
+    environment:
+      MODE: standalone
+      JVM_XMS: 256m
+      JVM_XMX: 512m
+    ports:
+      - "127.0.0.1:8848:8848"
+      - "127.0.0.1:9848:9848"
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -f http://localhost:8848/nacos/ || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  seata:
+    profiles: [ "seata" ]
+    image: seataio/seata-server:2.1.0
+    container_name: study-loop-seata
+    restart: unless-stopped
+    environment:
+      SEATA_PORT: 8091
+      STORE_MODE: file
+    ports:
+      - "127.0.0.1:9091:8091"
+      - "127.0.0.1:7091:7091"
+
+  redis:
+    image: redis:7-alpine
+    container_name: study-loop-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: [ "redis-server", "--appendonly", "no" ]
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  minio:
+    profiles: [ "minio" ]
+    image: minio/minio:latest
+    container_name: study-loop-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:-}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:-}"
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio-data:/data
+
+volumes:
+  mysql-data:
+  minio-data:

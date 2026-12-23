@@ -1,0 +1,42 @@
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: 10081
+
+spring:
+  application:
+    name: user-service
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:${MYSQL_PORT:3307}/study_auth?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: root
+    password: ${MYSQL_ROOT_PASSWORD}
+  cloud:
+    nacos:
+      discovery:
+        ip: ${NACOS_IP:127.0.0.1}
+        server-addr: 127.0.0.1:8848
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      timeout: 2s
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+
+# 启动时若不存在该账号就自动创建管理员
+app:
+  internal:
+    enabled: true
+    token: ${INTERNAL_TOKEN}
+  admin:
+    username: ${ADMIN_USERNAME:admin}
+    password: ${ADMIN_PASSWORD:}
+
+knife4j:
+  enable: true
+
+logging:
+  level:
+    com.studyloop.user: debug

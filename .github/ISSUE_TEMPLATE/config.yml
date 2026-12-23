@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 贡献规范
+    url: https://github.com/Zhong-fan/study-loop/blob/main/CONTRIBUTING.md
+    about: 开 issue / 提 PR 前先读这里
+  - name: 前端规范
+    url: https://github.com/Zhong-fan/study-loop/blob/main/DESIGN.md
+    about: 文案、来源标签、状态连续性、验收清单

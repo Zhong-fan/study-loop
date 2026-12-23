@@ -1,0 +1,102 @@
+name: Bug report
+description: 报告一个可复现的缺陷
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        先搜索已有 issue，再提交。没有复现步骤和验收标准的报告会被退回补充。
+
+  - type: checkboxes
+    id: searched
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索现有 issue，确认不是重复
+          required: true
+        - label: 这不是“加一个按钮/优化一下”的需求（需求请用 Feature）
+          required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际发生了什么
+      description: 具体现象、页面、接口、报错。不要只写“用不了”。
+      placeholder: 点击“保存”后页面提示成功，但刷新后名称没有变化。
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望发生什么
+      placeholder: 保存后名称应立即更新，并在刷新后保持。
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从哪个账号、哪门课、哪份资料开始，尽量可重复。
+      placeholder: |
+        1. admin 登录
+        2. 课程与资料 → 系统集成与优化 → 章节与资料
+        3. 知识点行点击“编辑”，改名保存
+        4. 刷新，名称仍是旧值
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响范围
+      multiple: true
+      options:
+        - 前端页面
+        - 后端接口
+        - 数据/迁移
+        - 权限/账号
+        - AI/解析/出题
+        - 不确定
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: 环境
+      description: 提交号、系统、浏览器、服务端口、账号/课程。
+      placeholder: |
+        commit: 98a1b55
+        OS: Windows 11
+        browser: Edge 131
+        services: 10080 / 10083 / 5173
+        account: admin
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 日志 / 截图 / 接口响应
+      description: 先脱敏 token、cookie、个人路径。没有日志就写“无”，不要留空。
+      placeholder: |
+        请求：PUT /api/knowledge/123
+        响应：{"code":1001,"message":"..."}
+        截图：...
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 修复验收标准
+      description: 修好后应该能验证什么，包含失败路径。
+      placeholder: |
+        - 改名后刷新仍生效
+        - 空名称被拒绝
+        - 题目关联不变
+    validations:
+      required: true

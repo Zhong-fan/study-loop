@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "真题题目",
+  "type": "object",
+  "required": ["stem", "type", "score", "page"],
+  "properties": {
+    "stem": { "type": "string", "minLength": 5 },
+    "options": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "原题选项内容，按 A/B/C/D 顺序；非选择题为空数组"
+    },
+    "type": { "enum": ["SINGLE", "MULTIPLE", "JUDGE", "BLANK", "SHORT", "COMPOSITE"] },
+    "answer": { "type": "string" },
+    "analysis": { "type": "string", "description": "原题解析；原文没有就留空" },
+    "quote": { "type": "string", "description": "题目所在原文片段，帮助核对来源" },
+    "score": { "type": "number", "minimum": 0.5, "maximum": 50 },
+    "page": { "type": "integer", "minimum": 1 },
+    "knowledge": {
+      "type": "string",
+      "description": "这道题主要考的知识点名称，没有就留空"
+    }
+  },
+  "additionalProperties": true
+}

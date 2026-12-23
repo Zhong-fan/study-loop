@@ -1,0 +1,289 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 同一个分支连续推送时取消上一次运行：旧提交的结果对最新提交没有意义。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# CI 只需要读取代码。checkout 不持久化凭据，避免安装脚本运行时把 token 留在 .git/config。
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------- 后端 + 约定
+  backend:
+    name: build · backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: |
+            backend/pom.xml
+            backend/*/pom.xml
+
+      # 先安装父 POM，再构建子模块；不跳过测试，判分、排期和权限边界都需要回归。
+      - name: Build & test
+        run: mvn -B -ntp -f backend/pom.xml install
+
+  # ---------------------------------------------------------------- 约定检查
+  conventions:
+    name: guard · 约定检查
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: 模块清单完整
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=0
+          for m in study-loop-common study-loop-contract study-loop-gateway \
+                   user-service content-service practice-service \
+                   insight-service ai-service; do
+            if [ ! -f "backend/$m/pom.xml" ]; then
+              echo "::error::缺少模块 backend/$m/pom.xml"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: 禁止 System.out / printStackTrace
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -rn --include='*.java' -E 'System\.out\.(print|printf)|printStackTrace\(' backend; then
+            echo "::error::请改用 slf4j 日志（log.info / log.error），不要直接往控制台打"
+            exit 1
+          fi
+
+      - name: 禁止跨服务引用
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 各服务只能依赖 common / contract，不能 import 其他服务的业务实现类。
+          if grep -rn --include='*.java' -E 'com\.studyloop\.(user|insight|ai)' \
+              backend/content-service backend/practice-service; then
+            echo "::error::服务之间不能直接 import 对方的业务类，请改用接口或快照字段"
+            exit 1
+          fi
+
+      - name: 每个服务都有启动类
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pair in \
+            gateway:study-loop-gateway \
+            user:user-service \
+            content:content-service \
+            practice:practice-service \
+            insight:insight-service \
+            ai:ai-service; do
+            pkg="${pair%%:*}"
+            module="${pair##*:}"
+            if ! ls "backend/$module/src/main/java/com/studyloop/$pkg/"*Application.java >/dev/null 2>&1; then
+              echo "::error::backend/$module 下没有 XxxApplication.java"
+              exit 1
+            fi
+          done
+
+  # ---------------------------------------------------------------- 前端
+  frontend:
+    name: build · frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+
+      # package.json 的 build 包含 vue-tsc --noEmit，类型错误会在这里失败。
+      - name: Type check & build
+        working-directory: frontend
+        run: npm run build
+
+  # ---------------------------------------------------------------- 部署文件
+  compose:
+    name: check · docker-compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Generate ephemeral compose validation credential
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "MYSQL_ROOT_PASSWORD=ci-compose-$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+
+      - name: Validate compose file
+        run: docker compose -f backend/deploy/docker-compose.yml config --quiet
+
+  # ---------------------------------------------------------------- 真实中间件集成
+  integration:
+    name: integration · permission-matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MYSQL_PORT: '3307'
+      APP_ENV: ci
+      AI_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Generate ephemeral CI credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          mysql_password="ci-mysql-$(openssl rand -hex 16)"
+          minio_user="ci-minio-$(openssl rand -hex 8)"
+          minio_password="ci-minio-secret-$(openssl rand -hex 16)"
+          jwt_secret="ci-jwt-$(openssl rand -hex 40)"
+          internal_token="ci-internal-$(openssl rand -hex 24)"
+          ai_config_secret="ci-ai-config-$(openssl rand -hex 40)"
+          admin_password="CiAdmin$(openssl rand -hex 8)"
+          {
+            echo "MYSQL_ROOT_PASSWORD=$mysql_password"
+            echo "MINIO_ROOT_USER=$minio_user"
+            echo "MINIO_ROOT_PASSWORD=$minio_password"
+            echo "JWT_SECRET=$jwt_secret"
+            echo "INTERNAL_TOKEN=$internal_token"
+            echo "AI_CONFIG_SECRET=$ai_config_secret"
+            echo "ADMIN_PASSWORD=$admin_password"
+            echo "E2E_ADMIN_PASSWORD=$admin_password"
+          } >> "$GITHUB_ENV"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: |
+            backend/pom.xml
+            backend/*/pom.xml
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Start middleware
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose -f backend/deploy/docker-compose.yml up -d --wait --wait-timeout 300 mysql nacos redis
+          # schema 初始化比容器健康检查晚完成。
+          for i in $(seq 1 60); do
+            if docker exec study-loop-mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e \
+                "SELECT COUNT(*) FROM study_auth.sys_user" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          docker exec study-loop-mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e \
+            "SELECT COUNT(*) FROM study_auth.sys_user" >/dev/null
+
+      - name: Build backend
+        run: mvn -B -ntp -f backend/pom.xml package -DskipTests
+
+      - name: Start services
+        shell: bash
+        run: |
+          set -euo pipefail
+          nohup java -jar backend/user-service/target/user-service-1.0.0.jar > /tmp/user.log 2>&1 &
+          nohup java -jar backend/content-service/target/content-service-1.0.0.jar > /tmp/content.log 2>&1 &
+          nohup java -jar backend/practice-service/target/practice-service-1.0.0.jar > /tmp/practice.log 2>&1 &
+          nohup java -jar backend/insight-service/target/insight-service-1.0.0.jar > /tmp/insight.log 2>&1 &
+          nohup java -jar backend/ai-service/target/ai-service-1.0.0.jar > /tmp/ai.log 2>&1 &
+          sleep 8
+          nohup java -jar backend/study-loop-gateway/target/study-loop-gateway-1.0.0.jar > /tmp/gateway.log 2>&1 &
+          for i in $(seq 1 90); do
+            ready=1
+            for port in 10080 10081 10082 10083 10085 10086; do
+              timeout 1 bash -c "</dev/tcp/127.0.0.1/$port" 2>/dev/null || ready=0
+            done
+            [ "$ready" = "1" ] && break
+            sleep 2
+          done
+          for port in 10080 10081 10082 10083 10085 10086; do
+            timeout 1 bash -c "</dev/tcp/127.0.0.1/$port" || { echo "port $port not ready"; tail -n 80 /tmp/*.log; exit 1; }
+          done
+          # 端口通不代表 AdminInitializer 完成；等管理员登录可用后再跑权限矩阵。
+          code=""
+          for i in $(seq 1 60); do
+            login_payload=$(printf '{"username":"admin","password":"%s"}' "$ADMIN_PASSWORD")
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:10080/api/auth/login \
+              -H 'Content-Type: application/json' \
+              -d "$login_payload")
+            [ "$code" = "200" ] && break
+            sleep 2
+          done
+          [ "$code" = "200" ] || { echo "admin login not ready: $code"; tail -n 120 /tmp/user.log; exit 1; }
+
+      - name: Permission matrix
+        run: node scripts/permission-matrix.mjs
+
+      - name: Install frontend deps
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Frontend E2E
+        working-directory: frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run build
+          nohup npm run serve -- --host 127.0.0.1 --port 5173 > /tmp/vite.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          E2E_USE_BUNDLED=1 E2E_BASE=http://127.0.0.1:5173 node e2e/smoke.mjs
+
+      - name: Dump logs on failure
+        if: failure()
+        shell: bash
+        run: |
+          echo "===== user-service ====="; tail -n 400 /tmp/user.log || true
+          echo "===== gateway ====="; tail -n 200 /tmp/gateway.log || true
+          echo "===== others ====="; tail -n 80 /tmp/content.log /tmp/practice.log /tmp/insight.log /tmp/ai.log /tmp/vite.log || true

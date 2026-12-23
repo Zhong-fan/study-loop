@@ -1,0 +1,84 @@
+/* 设计令牌：暖纸、墨色、衬线标题。页面里只引用变量，不写具体色值 */
+:root {
+    /* 间距阶梯 */
+    --sl-s1: 4px;
+    --sl-s2: 8px;
+    --sl-s3: 12px;
+    --sl-s4: 16px;
+    --sl-s5: 24px;
+    --sl-s6: 32px;
+
+    /* 字号阶梯 */
+    --sl-fs-xs: 12px;
+    --sl-fs-sm: 13px;
+    --sl-fs-base: 15px;
+    --sl-fs-lg: 17px;
+    --sl-fs-xl: 22px;
+    --sl-fs-2xl: 32px;
+
+    /* 纸与墨 */
+    --sl-bg: #f6f5f1;
+    --sl-surface: #fbfaf7;
+    --sl-surface-strong: #fdfbf6;
+    --sl-border: #dcd8cf;
+    --sl-line-strong: #b5b0a6;
+    --sl-text: #222222;
+    --sl-text-secondary: #535352;
+    --sl-muted: #8c8880;
+    --sl-primary: #5f023e;
+    --sl-primary-soft: #f0e6ec;
+    --sl-success: #2f6b4f;
+    --sl-warning: #a9761d;
+    --sl-danger: #a33022;
+
+    /* 字体 */
+    --sl-font-display: Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif CJK SC', serif;
+    --sl-font-body: Merriweather, Georgia, 'Songti SC', 'Noto Serif CJK SC', serif;
+    --sl-font-ui: Inter, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+    --sl-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+
+    /* 形状：几乎没有圆角和阴影 */
+    --sl-radius: 2px;
+    --sl-radius-sm: 2px;
+    --sl-shadow: none;
+
+    /* 布局 */
+    --sl-header-h: 76px;
+    --sl-content-w: 1080px;
+    --sl-sidebar-w: 0;
+    --sl-sidebar-collapsed: 0;
+}
+
+body {
+    color: var(--sl-text);
+    font-size: 16px;
+    line-height: 1.75;
+    background: var(--sl-bg);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+.page {
+    padding: var(--sl-s5);
+}
+
+.num {
+    font-family: var(--sl-font-display);
+    font-size: var(--sl-fs-2xl);
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--sl-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.label {
+    margin-top: var(--sl-s1);
+    font-size: var(--sl-fs-xs);
+    color: var(--sl-muted);
+}
+
+.hint {
+    color: var(--sl-muted);
+    font-size: var(--sl-fs-xs);
+    line-height: 1.6;
+}

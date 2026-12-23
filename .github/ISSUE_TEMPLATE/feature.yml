@@ -1,0 +1,91 @@
+name: Feature request
+description: 提出一个有边界的改进，不是“把后端接口都接上”
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        先描述用户问题，再描述方案。没有非目标和验收标准的需求会被退回。
+
+  - type: checkboxes
+    id: searched
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索现有 issue，确认不是重复
+          required: true
+        - label: 这个需求不是已有 issue 的重复实现
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决的用户问题
+      description: 谁在什么场景下卡住了？不要从“加一个页面/按钮”开始。
+      placeholder: AI 抽错知识点后只能删除重建，删除会丢题目关联。
+    validations:
+      required: true
+
+  - type: textarea
+    id: current
+    attributes:
+      label: 现有替代路径
+      description: 现在用户怎么做？为什么不够？
+      placeholder: 只能删除知识点再新建，题目关联和掌握记录会断。
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 提议方案
+      description: 页面、动作、接口、数据流。不要只写“优化体验”。
+      placeholder: |
+        课程详情知识点行增加“编辑”；
+        复用 PUT /api/knowledge/{id}；
+        弹窗编辑名称/类型/重要度，保存后刷新。
+    validations:
+      required: true
+
+  - type: textarea
+    id: non-goals
+    attributes:
+      label: 非目标
+      description: 这次明确不做什么，避免范围膨胀。
+      placeholder: 不改数据库结构；不做批量编辑；不调整权限模型。
+    validations:
+      required: true
+
+  - type: textarea
+    id: impact
+    attributes:
+      label: 受影响页面 / 接口 / 数据
+      placeholder: |
+        frontend/src/views/courses.vue
+        frontend/src/api/index.ts
+        PUT /api/knowledge/{id}
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收场景
+      description: Given / When / Then，至少覆盖成功、失败、取消。
+      placeholder: |
+        Given 一个已关联题目的知识点
+        When 改名并保存
+        Then 刷新后名称生效，question_knowledge 关联不变
+        And 空名称被拒绝
+    validations:
+      required: true
+
+  - type: textarea
+    id: risks
+    attributes:
+      label: 风险与依赖
+      description: 路由、依赖、迁移、性能、兼容性。没有就写“无”。
+      placeholder: 不新增依赖；不改路由；后端接口已存在。
+    validations:
+      required: true
